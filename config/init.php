@@ -1,9 +1,6 @@
 <?php
 // Chargé en première ligne de chaque page : config, erreurs, fuseau, session, PDO.
 
-require_once dirname(__DIR__) . '/app/core/Config.php';
-\App\Core\Config::loadEnvFile(dirname(__DIR__));
-
 $cfg = require __DIR__ . '/config.php';
 $dbEnv = [
     'host' => 'LEGACY_DB_HOST',
@@ -23,8 +20,8 @@ if ($cfg['db']['host'] === '') {
     $cfg['db']['host'] = '127.0.0.1';
 }
 
-require __DIR__.'/csrf.php';
-require __DIR__.'/auth.php';
+require __DIR__ . '/csrf.php';
+require __DIR__ . '/auth.php';
 
 // Affichage des erreurs : visibles en développement, masquées (mais journalisées) sinon
 error_reporting(E_ALL);
@@ -49,4 +46,3 @@ function h($valeur): string
 
 $pdo = require __DIR__ . '/db.php';
 
- 

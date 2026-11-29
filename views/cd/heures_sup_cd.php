@@ -1,39 +1,60 @@
 <?php
 require_once __DIR__ . '/../../config/init.php';
 exigerRole(['chef']);
-require_once __DIR__ . '/donnees_demo_cd.php';
+require_once __DIR__ . '/aides_cd.php';
+require_once __DIR__ . '/../../services/FabriqueChef.php';
+
+$chef = FabriqueChef::equipe($pdo, $cfg)->chef((int) $_SESSION['utilisateur_id']);
+if ($chef === null) {
+    http_response_code(403);
+    exit('Aucun département ne vous est attribué comme chef.');
+}
+
+$donnees = FabriqueChef::heuresSup($pdo, $cfg)->tableau($chef);
+$liste = $donnees['lignes'];
+$kpi = $donnees['kpi'];
+
+$etats = [
+    'saisie'       => ['À valider',    'warning'],
+    'validee_chef' => ['Validée',      'success'],
+    'integree'     => ['Intégrée',     'success'],
+    'rejetee'      => ['Rejetée',      'danger'],
+];
+$h = static fn (float $v): string => HeuresSupService::formaterDuree($v);
+$pluriel = static fn (int $n): string => $n . ' déclaration' . ($n > 1 ? 's' : '');
 
 $pageTitle = 'Heures supplémentaires';
 $active = 'heures';
-$sousTitre = h($chef['departement']) . ' • ' . h(dateLongueFr($aujourdhui));
-$scripts = ['cd.js'];
-
-$liste = $heuresSup;
-uasort($liste, fn($a, $b) => strcmp($b['date'], $a['date']));
-
-$enAttente = array_filter($heuresSup, fn($hs) => $hs['etat'] === 'attente_chef');
-$integrees = array_filter($heuresSup, fn($hs) => $hs['etat'] === 'integrees');
-$nbAttente = count($enAttente);
+$sousTitre = h($chef['departement']) . ' • ' . h(dateLongueFr(new DateTime('today')));
+$scripts = ['vendor/chart.umd.min.js', 'cd.js'];
 
 include __DIR__ . '/../layout/debut_cd.php';
 ?>
 
-        <section class="app-kpis" aria-label="Indicateurs des heures supplémentaires">
+        <section class="app-kpis app-kpis--3" aria-label="Indicateurs des heures supplémentaires">
           <article class="card-panel kpi-card">
             <div class="kpi-card__head">
               <span class="icon-tile icon-tile--sm icon-tile--warning"><i class="fa-regular fa-hourglass-half" aria-hidden="true"></i></span>
               <p class="kpi-card__label">À valider</p>
             </div>
-            <p class="kpi-card__value kpi-card__value--neutral" id="kpi-hs-attente"><?= array_sum(array_column($enAttente, 'h')) ?> h</p>
-            <p class="kpi-card__meta" id="kpi-hs-attente-meta"><?= $nbAttente ?> déclaration<?= $nbAttente > 1 ? 's' : '' ?> en attente</p>
+            <p class="kpi-card__value kpi-card__value--neutral"><?= h($h($kpi['saisie']['h'])) ?></p>
+            <p class="kpi-card__meta"><?= h($pluriel($kpi['saisie']['n'])) ?> en attente</p>
           </article>
           <article class="card-panel kpi-card">
             <div class="kpi-card__head">
               <span class="icon-tile icon-tile--sm"><i class="fa-regular fa-circle-check" aria-hidden="true"></i></span>
+              <p class="kpi-card__label">Validées</p>
+            </div>
+            <p class="kpi-card__value kpi-card__value--neutral"><?= h($h($kpi['validee_chef']['h'])) ?></p>
+            <p class="kpi-card__meta"><?= h($pluriel($kpi['validee_chef']['n'])) ?> en attente de paie</p>
+          </article>
+          <article class="card-panel kpi-card">
+            <div class="kpi-card__head">
+              <span class="icon-tile icon-tile--sm"><i class="fa-solid fa-wallet" aria-hidden="true"></i></span>
               <p class="kpi-card__label">Intégrées à la paie</p>
             </div>
-            <p class="kpi-card__value kpi-card__value--neutral" id="kpi-hs-integrees"><?= array_sum(array_column($integrees, 'h')) ?> h</p>
-            <p class="kpi-card__meta">Déclarations déjà validées</p>
+            <p class="kpi-card__value kpi-card__value--neutral"><?= h($h($kpi['integree']['h'])) ?></p>
+            <p class="kpi-card__meta">Déjà reprises sur une fiche</p>
           </article>
         </section>
 
@@ -44,7 +65,11 @@ include __DIR__ . '/../layout/debut_cd.php';
           </div>
 
           <div id="hs-feedback" class="alert alert-success d-none" role="status" aria-live="polite"></div>
+          <div id="hs-erreur" class="alert alert-danger d-none" role="alert"></div>
 
+          <?php if ($liste === []): ?>
+            <p class="mb-0">Aucune heure supplémentaire déclarée pour le moment.</p>
+          <?php else: ?>
           <div class="table-scroll" tabindex="0" role="region" aria-label="Heures supplémentaires de l’équipe">
             <table class="data-table" id="table-hs">
               <caption class="visually-hidden">Heures supplémentaires déclarées par l’équipe</caption>
@@ -60,19 +85,19 @@ include __DIR__ . '/../layout/debut_cd.php';
                 </tr>
               </thead>
               <tbody>
-                <?php foreach ($liste as $ref => $hs):
-                  $nom = $equipe[$hs['emp']]['nom'];
-                  [$etat, $ton] = $etatsHs[$hs['etat']]; ?>
-                <tr data-ref="<?= h($ref) ?>" data-h="<?= (int) $hs['h'] ?>">
-                  <td data-label="Référence" class="data-table__ref"><?= h($ref) ?></td>
-                  <td data-label="Employé"><?php personne($nom); ?></td>
-                  <td data-label="Date"><?= h(dateCourte($hs['date'])) ?></td>
-                  <td data-label="Durée"><?= (int) $hs['h'] ?> h</td>
-                  <td data-label="Motif"><?= h($hs['motif']) ?></td>
-                  <td data-label="État"><span class="badge-status badge-status--<?= $ton ?> badge-status--dot js-hs-etat"><?= h($etat) ?></span></td>
+                <?php foreach ($liste as $l):
+                  $nom = $l['prenom'] . ' ' . $l['nom'];
+                  [$etat, $ton] = $etats[$l['statut']] ?? [$l['statut'], 'neutral']; ?>
+                <tr>
+                  <td data-label="Référence" class="data-table__ref">HS-<?= h(str_pad((string) $l['id'], 4, '0', STR_PAD_LEFT)) ?></td>
+                  <td data-label="Employé"><?php personne($nom, $l['matricule']); ?></td>
+                  <td data-label="Date"><?= h(dateCourte($l['date_realisation'])) ?></td>
+                  <td data-label="Durée"><?= h($h((float) $l['nb_heures'])) ?></td>
+                  <td data-label="Motif"><?= h($l['motif']) ?></td>
+                  <td data-label="État"><span class="badge-status badge-status--<?= h($ton) ?> badge-status--dot"><?= h($etat) ?></span></td>
                   <td data-label="Action" class="col-actions">
-                    <?php if ($hs['etat'] === 'attente_chef'): ?>
-                      <button type="button" class="btn btn-outline-primary js-valider-hs" data-ref="<?= h($ref) ?>" data-nom="<?= h($nom) ?>">
+                    <?php if ($l['statut'] === 'saisie'): ?>
+                      <button type="button" class="btn btn-outline-primary js-valider-hs" data-id="<?= (int) $l['id'] ?>">
                         <i class="fa-solid fa-check me-2" aria-hidden="true"></i>Valider
                       </button>
                     <?php else: ?>
@@ -84,10 +109,23 @@ include __DIR__ . '/../layout/debut_cd.php';
               </tbody>
             </table>
           </div>
+          <?php endif; ?>
           <div class="note-info mt-3" role="note">
             <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
-            <span>Une fois validées, les heures sont transmises à la paie. Pour déclarer des heures à la place d’un membre de l’équipe, utilisez le bouton ci-dessous ou le menu « Actions » de la page Mon équipe.</span>
+            <span>Une fois validées, les heures sont transmises à la paie avec leur montant, figé à la validation. Pour déclarer des heures à la place d’un membre de l’équipe, utilisez le bouton ci-dessous ou le menu « Actions » de la page Mon équipe.</span>
           </div>
+        </section>
+
+        <section class="card-panel" aria-labelledby="titre-graph-hs">
+          <div class="card-panel__head">
+            <span class="icon-tile icon-tile--sm"><i class="fa-solid fa-chart-column" aria-hidden="true"></i></span>
+            <h2 class="card-panel__title" id="titre-graph-hs">Évolution des heures supplémentaires en <?= (int) date('Y') ?></h2>
+          </div>
+          <div id="graph-hs-erreur" class="alert alert-warning d-none" role="alert"></div>
+          <div style="position:relative;height:300px">
+            <canvas id="graph-hs" role="img" aria-label="Heures supplémentaires de l’équipe par mois en <?= (int) date('Y') ?>, selon leur état"></canvas>
+          </div>
+          <p class="card-panel__note" id="resume-hs"></p>
         </section>
 
         <div class="app-actions">

@@ -1,0 +1,58 @@
+/* Bulletin de paie — d'après le modèle (en-tête société, colonne des jours à gauche, tableau Libellé / Base / Taux / Retenue / Paiement / Employeur). */
+.bulletin { background: #fff; color: #1b1f24; border: 1px solid var(--color-border, #d9dee5); border-radius: 8px; padding: 20px; font-size: .84rem; line-height: 1.35; }
+.bulletin__tete { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 14px; }
+.bulletin__societe p { margin: 0; }
+.bulletin__societe-nom { font-weight: 700; font-size: 1rem; text-transform: uppercase; }
+.bulletin__titre { border: 2px solid #1b1f24; padding: 8px 12px; text-align: center; align-self: start; }
+.bulletin__titre strong { display: block; font-size: 1rem; letter-spacing: .04em; }
+.bulletin__salarie { border: 1px solid #1b1f24; padding: 10px 12px; margin-bottom: 14px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 16px; }
+.bulletin__salarie dt { font-weight: 600; font-size: .72rem; text-transform: uppercase; color: #5b6572; }
+.bulletin__salarie dd { margin: 0 0 4px; }
+.bulletin__corps { display: grid; grid-template-columns: 150px 1fr; gap: 12px; align-items: start; }
+
+/* Colonne de gauche : jours travaillés et absences */
+.bulletin__jours { border: 1px solid #1b1f24; }
+.bulletin__jours h3 { font-size: .72rem; text-transform: uppercase; margin: 0; padding: 4px 6px; background: #eef1f5; border-bottom: 1px solid #1b1f24; text-align: center; }
+.bulletin__jours table { width: 100%; border-collapse: collapse; font-size: .72rem; }
+.bulletin__jours td { padding: 1px 6px; border-bottom: 1px dotted #c3c9d2; }
+.bulletin__jours td:last-child { text-align: center; font-weight: 700; width: 28px; }
+.jour--W td, .jour--F td, .jour--N td { background: #f3f4f6; color: #7b8491; }
+.jour--A td:last-child { color: #b42318; background: #fde8e6; }
+.jour--J td:last-child { color: #b54708; background: #fef0c7; }
+.jour--C td:last-child { color: #175cd3; background: #e0ecff; }
+.jour--T td:last-child { color: #067647; }
+.bulletin__jours-resume { padding: 6px; border-top: 1px solid #1b1f24; font-size: .72rem; }
+.bulletin__jours-resume div { display: flex; justify-content: space-between; gap: 6px; }
+.bulletin__legende { padding: 4px 6px; border-top: 1px solid #1b1f24; font-size: .66rem; color: #5b6572; }
+
+/* Tableau principal */
+.bulletin__table { width: 100%; border-collapse: collapse; }
+.bulletin__table th { border: 1px solid #1b1f24; background: #eef1f5; padding: 4px 6px; font-size: .72rem; text-transform: uppercase; text-align: right; }
+.bulletin__table th:first-child { text-align: left; }
+.bulletin__table td { padding: 3px 6px; border-left: 1px solid #1b1f24; border-right: 1px solid #1b1f24; text-align: right; font-variant-numeric: tabular-nums; }
+.bulletin__table td:first-child { text-align: left; }
+.bulletin__table tr.bulletin__total td { border-top: 1px solid #1b1f24; border-bottom: 1px solid #1b1f24; font-weight: 700; background: #f7f8fa; }
+.bulletin__table tr.bulletin__vide td { height: 10px; }
+.bulletin__bas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.bulletin__bloc { border: 1px solid #1b1f24; padding: 8px 10px; }
+.bulletin__bloc h3 { font-size: .72rem; text-transform: uppercase; margin: 0 0 6px; }
+.bulletin__bloc div { display: flex; justify-content: space-between; gap: 8px; }
+.bulletin__net { border: 2px solid #1b1f24; margin-top: 12px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 1.1rem; }
+.bulletin__pied { margin-top: 10px; font-size: .7rem; color: #5b6572; }
+.bulletin__brouillon { text-align: center; font-weight: 700; color: #b54708; border: 1px dashed #b54708; padding: 4px; margin-bottom: 10px; }
+
+@media (max-width: 760px) {
+  .bulletin__tete, .bulletin__bas { grid-template-columns: 1fr; }
+  .bulletin__salarie { grid-template-columns: 1fr 1fr; }
+  .bulletin__corps { grid-template-columns: 1fr; }
+  .bulletin__table-wrap { overflow-x: auto; }
+}
+
+@media print {
+  @page { size: A4; margin: 10mm; }
+  body { background: #fff !important; }
+  .app-sidebar, .app-bottom-bar, .app-header, .app-offcanvas, .no-print, .notif-cloche, nav { display: none !important; }
+  .app-shell, .app-main, .app-content { display: block !important; margin: 0 !important; padding: 0 !important; }
+  .bulletin { border: 0; padding: 0; font-size: 9pt; }
+  .bulletin__corps { grid-template-columns: 130px 1fr; }
+}

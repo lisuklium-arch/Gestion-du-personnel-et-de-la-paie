@@ -4,7 +4,7 @@ require __DIR__ . '/../config/init.php';
 require_once __DIR__ . '/../config/api.php';
 require_once __DIR__ . '/../services/ParametreSystemeService.php';
 
-exigerRole(['rh'], true);
+exigerRole(['rh', 'dg'], true);
 exigerPost();
 
 $cle = is_string($_POST['cle'] ?? null) ? trim($_POST['cle']) : '';

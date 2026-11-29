@@ -1,16 +1,26 @@
 <?php
 require_once __DIR__ . '/../../config/init.php';
 exigerRole(['chef']);
-require_once __DIR__ . '/donnees_demo_cd.php';
+require_once __DIR__ . '/aides_cd.php';
+require_once __DIR__ . '/../../services/FabriqueChef.php';
 
+$service = FabriqueChef::equipe($pdo, $cfg);
+$chef = $service->chef((int) $_SESSION['utilisateur_id']);
+if ($chef === null) {
+    http_response_code(403);
+    exit('Aucun département ne vous est attribué comme chef.');
+}
+
+$aujourdhui = new DateTimeImmutable('today');
+$donnees = $service->tableau($chef, $aujourdhui);
+$kpi = $donnees['kpi'];
+$feries = $service->calendrierNavigateur($aujourdhui)['feries'];
+$dateParDefaut = $service->dernierJourOuvrable($aujourdhui);
 
 $pageTitle = 'Mon équipe';
 $active = 'equipe';
-$sousTitre = h($chef['nom']) . ' • ' . h($chef['departement']) . ' • ' . h(dateLongueFr($aujourdhui));
+$sousTitre = h($chef['prenom'] . ' ' . $chef['nom']) . ' • ' . h($chef['departement']) . ' • ' . h(dateLongueFr(new DateTime($aujourdhui->format('Y-m-d'))));
 $scripts = ['forms.js', 'cd.js'];
-
-$demandes = $conges;
-uasort($demandes, fn($a, $b) => strcmp($a['debut'], $b['debut']));
 
 include __DIR__ . '/../layout/debut_cd.php';
 ?>
@@ -21,7 +31,7 @@ include __DIR__ . '/../layout/debut_cd.php';
               <span class="icon-tile icon-tile--sm"><i class="fa-solid fa-users" aria-hidden="true"></i></span>
               <p class="kpi-card__label">Effectif actif</p>
             </div>
-            <p class="kpi-card__value kpi-card__value--neutral"><?= (int) $effectif['actifs'] ?></p>
+            <p class="kpi-card__value kpi-card__value--neutral"><?= (int) $kpi['actifs'] ?></p>
             <p class="kpi-card__meta">Chef inclus</p>
           </article>
           <article class="card-panel kpi-card">
@@ -29,16 +39,16 @@ include __DIR__ . '/../layout/debut_cd.php';
               <span class="icon-tile icon-tile--sm"><i class="fa-regular fa-circle-check" aria-hidden="true"></i></span>
               <p class="kpi-card__label">Présents aujourd’hui</p>
             </div>
-            <p class="kpi-card__value kpi-card__value--neutral" id="kpi-presents"><?= (int) $effectif['presents'] ?></p>
-            <p class="kpi-card__meta">Statut du jour calculé</p>
+            <p class="kpi-card__value kpi-card__value--neutral" id="kpi-presents"><?= (int) $kpi['presents'] ?></p>
+            <p class="kpi-card__meta"><?= h($kpi['presents_note']) ?></p>
           </article>
           <article class="card-panel kpi-card">
             <div class="kpi-card__head">
               <span class="icon-tile icon-tile--sm icon-tile--warning"><i class="fa-regular fa-sun" aria-hidden="true"></i></span>
               <p class="kpi-card__label">En congé aujourd’hui</p>
             </div>
-            <p class="kpi-card__value kpi-card__value--neutral"><?= (int) $effectif['en_conge'] ?></p>
-            <p class="kpi-card__meta"><?= h($effectif['en_conge_detail']) ?></p>
+            <p class="kpi-card__value kpi-card__value--neutral"><?= (int) $kpi['en_conge'] ?></p>
+            <p class="kpi-card__meta"><?= h($kpi['en_conge_detail']) ?></p>
           </article>
         </section>
 
@@ -72,34 +82,33 @@ include __DIR__ . '/../layout/debut_cd.php';
                 </tr>
               </thead>
               <tbody>
-                <?php foreach ($equipe as $id => $e):
-                  $estChef = !empty($e['chef']);
-                  $enConge = $e['jour'] === 'conge';
-                  [$statut, $ton] = statutJour($e); ?>
-                <tr<?= $estChef ? ' class="is-chef"' : '' ?> data-emp="<?= h($id) ?>" data-search="<?= h(strtolower($e['nom'] . ' ' . $id)) ?>">
-                  <td data-label="Personne"><?php personne($e['nom'], $id, $estChef); ?></td>
-                  <td data-label="Poste"><?= h($e['poste']) ?></td>
-                  <td data-label="Statut dossier"><span class="badge-status badge-status--success badge-status--dot"><?= h($e['dossier']) ?></span></td>
-                  <td data-label="Statut du jour"><span class="badge-status badge-status--<?= $ton ?> js-statut" data-feminin="<?= !empty($e['f']) ? '1' : '0' ?>"><?= h($statut) ?></span></td>
+                <?php foreach ($donnees['membres'] as $m):
+                  $nom = $m['prenom'] . ' ' . $m['nom'];
+                  $peutAgir = !$m['est_chef'] && $m['statut'] === 'actif'; ?>
+                <tr<?= $m['est_chef'] ? ' class="is-chef"' : '' ?> data-emp="<?= (int) $m['id'] ?>" data-search="<?= h(mb_strtolower($nom . ' ' . $m['matricule'])) ?>">
+                  <td data-label="Personne"><?php personne($nom, $m['matricule'], $m['est_chef']); ?></td>
+                  <td data-label="Poste"><?= h($m['poste']) ?></td>
+                  <td data-label="Statut dossier"><span class="badge-status badge-status--<?= $m['statut'] === 'actif' ? 'success' : 'warning' ?> badge-status--dot"><?= $m['statut'] === 'actif' ? 'Actif' : 'Suspendu' ?></span></td>
+                  <td data-label="Statut du jour"><span class="badge-status badge-status--<?= h($m['jour_ton']) ?> js-statut"><?= h($m['jour_libelle']) ?></span></td>
                   <td data-label="Actions" class="col-actions">
-                    <?php if ($estChef): ?>
-                      <span class="data-table__muted" aria-hidden="true">—</span><span class="visually-hidden">Aucune action sur votre propre ligne</span>
+                    <?php if (!$peutAgir): ?>
+                      <span class="data-table__muted" aria-hidden="true">—</span><span class="visually-hidden">Aucune action sur cette ligne</span>
                     <?php else: ?>
                     <div class="dropdown">
                       <button type="button" class="icon-btn" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}'
-                              aria-expanded="false" aria-label="Actions pour <?= h($e['nom']) ?>">
+                              aria-expanded="false" aria-label="Actions pour <?= h($nom) ?>">
                         <i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i>
                       </button>
                       <ul class="dropdown-menu dropdown-menu-end row-menu">
                         <li>
-                          <button type="button" class="dropdown-item js-absence"<?= $enConge ? ' disabled' : '' ?>
+                          <button type="button" class="dropdown-item js-absence"
                                   data-bs-toggle="modal" data-bs-target="#modal-absence"
-                                  data-id="<?= h($id) ?>" data-nom="<?= h($e['nom']) ?>">
-                            <i class="fa-solid fa-user-slash" aria-hidden="true"></i>Marquer <?= !empty($e['f']) ? 'absente' : 'absent' ?><?= $enConge ? ' <small>(en congé)</small>' : '' ?>
+                                  data-id="<?= (int) $m['id'] ?>" data-nom="<?= h($nom) ?>">
+                            <i class="fa-solid fa-user-slash" aria-hidden="true"></i>Marquer une absence
                           </button>
                         </li>
                         <li>
-                          <a class="dropdown-item" href="heures_sup_ajout_cd.php?emp=<?= urlencode($id) ?>">
+                          <a class="dropdown-item" href="heures_sup_ajout_cd.php?emp=<?= (int) $m['id'] ?>">
                             <i class="fa-regular fa-clock" aria-hidden="true"></i>Ajouter des heures sup.
                           </a>
                         </li>
@@ -113,7 +122,8 @@ include __DIR__ . '/../layout/debut_cd.php';
             </table>
           </div>
           <p id="equipe-vide" class="card-panel__note" hidden>Aucun membre ne correspond à cette recherche.</p>
-          <p class="card-panel__note"><?= count($equipe) ?> membres affichés sur <?= (int) $effectif['actifs'] ?>. « En congé » décrit la journée, pas le statut du dossier.</p>
+          <p class="card-panel__note"><?= count($donnees['membres']) ?> membre<?= count($donnees['membres']) > 1 ? 's' : '' ?> affiché<?= count($donnees['membres']) > 1 ? 's' : '' ?>. Chaque membre est présent par défaut ; le statut passe à « Absent(e) » ou « En congé » selon les absences marquées et les congés approuvés.
+            <?php if (!$donnees['ouvrable']): ?>Aujourd’hui n’est pas un jour ouvré : le statut affiché est celui du <?= h(date('d/m/Y', strtotime($donnees['jour_reference']))) ?>, dernier jour ouvré.<?php endif; ?></p>
         </section>
 
         <section class="card-panel">
@@ -121,6 +131,9 @@ include __DIR__ . '/../layout/debut_cd.php';
             <span class="icon-tile icon-tile--sm icon-tile--warning"><i class="fa-regular fa-calendar" aria-hidden="true"></i></span>
             <h2 class="card-panel__title">Absences et demandes</h2>
           </div>
+          <?php if ($donnees['lignes'] === []): ?>
+            <p class="mb-0">Aucune absence ni demande de congé depuis le mois dernier.</p>
+          <?php else: ?>
           <div class="table-scroll" tabindex="0" role="region" aria-label="Absences et demandes de congé">
             <table class="data-table">
               <caption class="visually-hidden">Absences et demandes de congé de l’équipe</caption>
@@ -133,18 +146,18 @@ include __DIR__ . '/../layout/debut_cd.php';
                 </tr>
               </thead>
               <tbody>
-                <?php foreach ($demandes as $c):
-                  [$etat, $ton] = $etatsConge[$c['etat']]; ?>
+                <?php foreach ($donnees['lignes'] as $l): ?>
                 <tr>
-                  <td data-label="Personne"><?php personne($equipe[$c['emp']]['nom']); ?></td>
-                  <td data-label="Période"><?= h(periodeNumerique($c['debut'], $c['fin'])) ?> • <?= h(libelleJours(joursOuvres($c['debut'], $c['fin']))) ?></td>
-                  <td data-label="Type"><?= h($c['type']) ?></td>
-                  <td data-label="État"><span class="badge-status badge-status--<?= $ton ?> badge-status--dot"><?= h($etat) ?></span></td>
+                  <td data-label="Personne"><?php personne($l['nom']); ?></td>
+                  <td data-label="Période"><?= h($l['periode']) ?></td>
+                  <td data-label="Type"><?= h($l['type']) ?></td>
+                  <td data-label="État"><span class="badge-status badge-status--<?= h($l['ton']) ?> badge-status--dot"><?= h($l['etat']) ?></span></td>
                 </tr>
                 <?php endforeach; ?>
               </tbody>
             </table>
           </div>
+          <?php endif; ?>
           <div class="note-info note-info--warning mt-3" role="note">
             <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
             <span>Le chef émet un avis ; la décision finale appartient aux RH.</span>
@@ -163,43 +176,46 @@ include __DIR__ . '/../layout/debut_cd.php';
         </div>
 
         <div class="modal fade" id="modal-absence" tabindex="-1" aria-labelledby="modal-absence-titre" aria-hidden="true"
-             data-today="<?= $aujourdhui->format('Y-m-d') ?>">
+             data-feries="<?= h(json_encode($feries)) ?>">
           <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content">
               <div class="modal-header">
                 <h2 class="modal-title h5" id="modal-absence-titre">Marquer une absence</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
               </div>
-              <form id="form-absence" class="needs-validation" novalidate data-confirmation="absence-confirmation">
+              <form id="form-absence" class="needs-validation" novalidate data-api="/api/absence_marquer.php"
+                    data-confirmation="absence-confirmation" data-erreur="absence-erreur" data-message-serveur>
                 <div class="modal-body">
                   <p class="mb-3">Employé : <strong id="absence-employe-nom"></strong></p>
-                  <input type="hidden" name="employe" id="absence-employe-id" value="">
+                  <input type="hidden" name="employe_id" id="absence-employe-id" value="">
 
                   <div id="absence-confirmation" class="alert alert-success d-none" role="status" aria-live="polite">
                     <i class="fa-solid fa-circle-check me-1" aria-hidden="true"></i><span data-confirmation-label>Absence enregistrée.</span>
                   </div>
+                  <div id="absence-erreur" class="alert alert-danger d-none" role="alert"></div>
 
                   <div class="mb-3">
                     <label for="absence-date" class="form-label">Date de l’absence</label>
-                    <input type="date" id="absence-date" name="date" class="form-control" value="<?= $aujourdhui->format('Y-m-d') ?>" required>
-                    <div class="invalid-feedback">Indiquez la date.</div>
+                    <input type="date" id="absence-date" name="date_absence" class="form-control"
+                           value="<?= h($dateParDefaut) ?>" max="<?= h($aujourdhui->format('Y-m-d')) ?>" required
+                           data-message-defaut="Indiquez une date (aujourd’hui ou passée).">
+                    <div class="invalid-feedback">Indiquez une date (aujourd’hui ou passée).</div>
+                    <div class="form-text">Jour ouvrable uniquement, aujourd’hui ou dans le passé.</div>
                   </div>
                   <div class="mb-3">
                     <label for="absence-motif" class="form-label">Motif</label>
                     <select id="absence-motif" name="motif" class="form-select" required>
                       <option value="" selected disabled>Choisir un motif</option>
-                      <option value="maladie">Maladie</option>
-                      <option value="injustifiee">Absence injustifiée</option>
-                      <option value="personnel">Raison personnelle</option>
-                      <option value="autre">Autre</option>
+                      <?php foreach (EquipeChefService::MOTIFS_ABSENCE as $code => $libelle): ?>
+                        <option value="<?= h($code) ?>"><?= h($libelle) ?></option>
+                      <?php endforeach; ?>
                     </select>
                     <div class="invalid-feedback">Choisissez un motif.</div>
                   </div>
-                  <div class="mb-3">
+                  <div class="mb-0">
                     <label for="absence-commentaire" class="form-label">Commentaire <span class="field-tag">Optionnel</span></label>
-                    <textarea id="absence-commentaire" name="commentaire" class="form-control" rows="2"></textarea>
+                    <textarea id="absence-commentaire" name="commentaire" class="form-control" rows="2" maxlength="200"></textarea>
                   </div>
-                  <?php $jp = 'absence'; include __DIR__ . '/../layout/justificatifs.php'; ?>
                 </div>
                 <div class="modal-footer">
                   <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check me-2" aria-hidden="true"></i>Enregistrer l’absence</button>

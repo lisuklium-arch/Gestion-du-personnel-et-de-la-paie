@@ -4,7 +4,7 @@ require __DIR__ . '/../config/init.php';
 require_once __DIR__ . '/../config/api.php';
 require_once __DIR__ . '/../services/ReferentielService.php';
 
-exigerRole(['rh'], true);
+exigerRole(['rh', 'dg'], true);
 exigerPost();
 
 $service = new ReferentielService(new Referentiel($pdo), new JournalService(new JournalAction($pdo)));

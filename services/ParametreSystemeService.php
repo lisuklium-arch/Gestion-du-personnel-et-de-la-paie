@@ -13,8 +13,16 @@ class ParametreSystemeService
         'majoration_heures_sup_pct' => ['unite' => '%',     'min' => 0,  'max' => 100, 'pas' => 0.01, 'aide' => 'Entre 0 et 100 %.'],
         'heures_mensuelles_defaut'  => ['unite' => 'h',     'min' => 1,  'max' => 400, 'pas' => 0.01, 'aide' => 'Entre 1 et 400 heures.'],
         'cotisation_cnps_pct'       => ['unite' => '%',     'min' => 0,  'max' => 100, 'pas' => 0.01, 'aide' => 'Entre 0 et 100 %.'],
+        'cotisation_cnps_patronale_pct'       => ['unite' => '%',     'min' => 0,  'max' => 100, 'pas' => 0.01, 'aide' => 'Entre 0 et 100 %.'],
+        'cotisation_cnps_plafond'   => ['unite' => 'FCFA',  'min' => 0,  'max' => 100000000, 'pas' => 1, 'aide' => 'Entre 0 et 100 000 000 FCFA (0 = pas de plafond).'],
         'seuil_anomalie_net_pct'    => ['unite' => '%',     'min' => 0,  'max' => 100, 'pas' => 0.01, 'aide' => 'Entre 0 et 100 %.'],
         'droit_annuel_defaut_jours' => ['unite' => 'jours', 'min' => 0,  'max' => 60,  'pas' => 0.5,  'aide' => 'Entre 0 et 60 jours, par demi-journée.'],
+        'heures_sup_heure_debut'    => ['unite' => 'h', 'min' => 0,   'max' => 23.5, 'pas' => 0.5, 'aide' => 'Heure entre 0 et 23,5, par demi-heure (18 = 18:00, 18,5 = 18:30).'],
+        'heures_sup_heure_fin_max'  => ['unite' => 'h', 'min' => 0.5, 'max' => 24,   'pas' => 0.5, 'aide' => 'Heure entre 0,5 et 24, par demi-heure (21 = 21:00).'],
+        'avance_max_pct_salaire'       => ['unite' => '%',    'min' => 1, 'max' => 100, 'pas' => 1, 'aide' => 'Entier entre 1 et 100 %.'],
+        'avance_max_demandes_ouvertes' => ['unite' => '',     'min' => 1, 'max' => 10,  'pas' => 1, 'aide' => 'Entier entre 1 et 10.'],
+        'avance_mois_max_retenue'      => ['unite' => 'mois', 'min' => 1, 'max' => 12,  'pas' => 1, 'aide' => 'Entier entre 1 et 12 mois.'],
+        'avance_jour_limite_demande'   => ['unite' => 'jour', 'min' => 0, 'max' => 28,  'pas' => 1, 'aide' => 'Entier entre 0 et 28 (0 = retenue toujours le mois suivant).'],
     ];
 
     private ParametreSysteme $parametres;
@@ -101,6 +109,9 @@ class ParametreSystemeService
             return ['erreur' => $regle['aide']];
         }
         if ($regle['pas'] === 0.5 && fmod($nombre * 2, 1.0) != 0.0) {
+            return ['erreur' => $regle['aide']];
+        }
+        if ($regle['pas'] === 1 && fmod($nombre, 1.0) != 0.0) {
             return ['erreur' => $regle['aide']];
         }
 

@@ -4,7 +4,7 @@ require __DIR__ . '/../config/init.php';
 require_once __DIR__ . '/../config/api.php';
 require_once __DIR__ . '/../services/ReferentielService.php';
 
-exigerRole(['rh'], true);
+exigerRole(['rh', 'dg'], true);
 exigerPost();
 
 $id = filter_var($_POST['id'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);

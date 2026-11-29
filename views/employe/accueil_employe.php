@@ -1,12 +1,25 @@
 <?php
 require_once __DIR__ . '/../../config/init.php';
 require_once __DIR__ .'/../../models/Employe.php';
+require_once __DIR__ . '/../../services/FabriquePaie.php';
+require_once __DIR__ . '/../gestion/aides_gestion.php';
 exigerRole(['employe', 'chef', 'rh']);
 
 $moi = (new Employe($pdo))->trouverParUtilisateurId((int) $_SESSION['utilisateur_id']);
 if ($moi === null) {
     http_response_code(404);
     exit('Aucun dossier employé n\'est associé à ce compte.');
+}
+$derniere = null;
+try {
+    $svcPaie = FabriquePaie::service($pdo, $cfg);
+    $liste = $svcPaie->bulletinsEmploye((int) $moi['id']);
+    if ($liste !== []) {
+        $b = $svcPaie->bulletinPourEmploye((int) $liste[0]['id'], (int) $moi['id']);
+        $derniere = $b['fiche'] ?? null;
+    }
+} catch (Throwable $e) {
+    $derniere = null;
 }
 ?>
 <!DOCTYPE html>
@@ -62,19 +75,28 @@ if ($moi === null) {
           </article>
           <article class="card-panel kpi-card">
             <p class="kpi-card__label">Dernier net à payer</p>
-            <p class="kpi-card__value">320 000 FCFA</p>
-            <p class="kpi-card__meta">Fiche de septembre 2026</p>
+            <?php if ($derniere): ?>
+              <p class="kpi-card__value"><?= h(montant((int) round($derniere['salaire_net']))) ?></p>
+              <p class="kpi-card__meta">Fiche de <?= h(PaieService::libelleMois((int) $derniere['annee'], (int) $derniere['mois'])) ?></p>
+            <?php else: ?>
+              <p class="kpi-card__value">—</p>
+              <p class="kpi-card__meta">Aucune fiche validée</p>
+            <?php endif; ?>
           </article>
         </section>
 
         <section class="card-panel app-payslip">
           <h2 class="card-panel__title">Dernière fiche de paie</h2>
-          <span class="badge-status badge-status--success">Validée</span>
-          <p class="app-payslip__label">Septembre 2026 • 320 000 FCFA nets</p>
-          <p class="app-payslip__details">
-            Brut : 350 000 FCFA • Retenues : 30 000 FCFA. Validée le 2 octobre par Chantal Mvondo.
-          </p>
-          <a href="fiche_paie_detail_employe.php" class="btn btn-neutral text-decoration-none">Consulter la fiche</a>
+          <?php if ($derniere): ?>
+            <span class="badge-status badge-status--success">Validée</span>
+            <p class="app-payslip__label"><?= h(PaieService::libelleMois((int) $derniere['annee'], (int) $derniere['mois'])) ?> • <?= h(montant((int) round($derniere['salaire_net']))) ?> nets</p>
+            <p class="app-payslip__details">
+              Brut : <?= h(montant((int) round($derniere['salaire_brut']))) ?> • Retenues : <?= h(montant((int) round($derniere['total_retenues']))) ?>.
+            </p>
+            <a href="fiche_paie_detail_employe.php?id=<?= (int) $derniere['id'] ?>" class="btn btn-neutral text-decoration-none">Consulter la fiche</a>
+          <?php else: ?>
+            <p class="app-payslip__details">Aucune fiche de paie validée pour le moment.</p>
+          <?php endif; ?>
         </section>
 
         <section class="card-panel">

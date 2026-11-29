@@ -279,6 +279,14 @@ CREATE TABLE fiche_paie (
     statut            ENUM('brouillon','verifiee','validee','archivee') NOT NULL DEFAULT 'brouillon',
     valide_par_id     INT UNSIGNED NULL,
     date_validation   DATETIME NULL,
+    jours_ouvrables          DECIMAL(4,1) NOT NULL DEFAULT 0,
+    jours_travailles         DECIMAL(4,1) NOT NULL DEFAULT 0,
+    jours_absence            DECIMAL(4,1) NOT NULL DEFAULT 0,
+    jours_absence_justifiee  DECIMAL(4,1) NOT NULL DEFAULT 0,
+    jours_conge              DECIMAL(4,1) NOT NULL DEFAULT 0,
+    jours_json               TEXT NULL,
+    cotisations_employeur    DECIMAL(12,0) NOT NULL DEFAULT 0,
+    date_generation          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     pdf_chemin        VARCHAR(255) NULL,
     envoyee_le        DATETIME NULL,
     PRIMARY KEY (id),
@@ -316,6 +324,7 @@ CREATE TABLE ligne_paie (
     base_calcul    DECIMAL(12,2) NULL,
     taux           DECIMAL(5,2) NULL,
     montant        DECIMAL(12,0) NOT NULL,
+    montant_employeur DECIMAL(12,0) NULL,
     origine        ENUM('poste','employe','exceptionnelle','auto','avance') NOT NULL,
     justification  VARCHAR(255) NULL,
     PRIMARY KEY (id),
@@ -387,22 +396,41 @@ CREATE TABLE avance_salaire (
     employe_id      INT UNSIGNED NOT NULL,
     montant         DECIMAL(12,0) NOT NULL,
     motif           VARCHAR(255) NULL,
-    statut          ENUM('en_attente','accordee','refusee') NOT NULL DEFAULT 'en_attente',
+    annee_retenue   SMALLINT UNSIGNED NOT NULL,
+    mois_retenue    TINYINT UNSIGNED NOT NULL,
+    statut          ENUM('en_attente','accordee','refusee','annulee') NOT NULL DEFAULT 'en_attente',
     traite_par_id   INT UNSIGNED NULL,
     fiche_paie_id   INT UNSIGNED NULL,
     date_demande    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     date_decision   DATETIME NULL,
+    commentaire_decision VARCHAR(255) NULL,
     PRIMARY KEY (id),
     KEY idx_avance_employe (employe_id, statut),
+    KEY idx_avance_retenue (statut, annee_retenue, mois_retenue),
     KEY idx_avance_fiche (fiche_paie_id),
     KEY idx_avance_traite_par (traite_par_id),
     CONSTRAINT ck_avance_montant CHECK (montant > 0),
+    CONSTRAINT ck_avance_mois CHECK (mois_retenue BETWEEN 1 AND 12),
     CONSTRAINT fk_avance_employe FOREIGN KEY (employe_id)
         REFERENCES employe (id) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT fk_avance_traite_par FOREIGN KEY (traite_par_id)
         REFERENCES utilisateur (id) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT fk_avance_fiche FOREIGN KEY (fiche_paie_id)
         REFERENCES fiche_paie (id) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE avance_justificatif (
+    id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    avance_id     INT UNSIGNED NOT NULL,
+    nom_original  VARCHAR(255) NOT NULL,
+    chemin        VARCHAR(255) NOT NULL,
+    mime          VARCHAR(100) NOT NULL,
+    taille        INT UNSIGNED NOT NULL,
+    date_depot    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_avjust_avance (avance_id),
+    CONSTRAINT fk_avjust_avance FOREIGN KEY (avance_id)
+        REFERENCES avance_salaire (id) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
 CREATE TABLE notification (
@@ -450,6 +478,35 @@ CREATE TABLE parametre_systeme (
     description       VARCHAR(255) NULL,
     date_modification DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (cle)
+) ENGINE=InnoDB;
+
+-- Informations de l'entreprise (affichées en en-tête des bulletins de paie). Une seule ligne (id = 1).
+-- Clôture mensuelle de la paie : une ligne par mois clôturé (irréversible).
+CREATE TABLE cloture_paie (
+    annee           SMALLINT UNSIGNED NOT NULL,
+    mois            TINYINT UNSIGNED NOT NULL,
+    cloture_par_id  INT UNSIGNED NOT NULL,
+    date_cloture    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    nb_fiches       INT UNSIGNED NOT NULL,
+    total_brut      DECIMAL(14,0) NOT NULL,
+    total_net       DECIMAL(14,0) NOT NULL,
+    PRIMARY KEY (annee, mois),
+    CONSTRAINT ck_cloture_mois CHECK (mois BETWEEN 1 AND 12),
+    CONSTRAINT fk_cloture_par FOREIGN KEY (cloture_par_id)
+        REFERENCES utilisateur (id) ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE entreprise (
+    id              TINYINT UNSIGNED NOT NULL DEFAULT 1,
+    nom             VARCHAR(150) NOT NULL,
+    raison_sociale  VARCHAR(150) NOT NULL,
+    adresse         VARCHAR(255) NOT NULL,
+    code_postal     VARCHAR(10)  NOT NULL,
+    ville           VARCHAR(100) NULL,
+    siret           VARCHAR(20)  NULL,
+    date_modification DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    CONSTRAINT chk_entreprise_unique CHECK (id = 1)
 ) ENGINE=InnoDB;
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -1,6 +1,65 @@
 (function () {
   'use strict';
 
+  // ---------- Utilitaires ----------
+
+  function csrf() {
+    var meta = document.querySelector('meta[name="csrf"]');
+    return meta ? meta.content : '';
+  }
+
+  function poster(url, donnees) {
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'X-CSRF-Token': csrf(), 'Accept': 'application/json' },
+      body: new URLSearchParams(donnees)
+    }).then(function (reponse) {
+      return reponse.json().catch(function () { return {}; }).then(function (json) {
+        if (!reponse.ok && !json.message) {
+          json.message = reponse.status === 403 ? 'Session expirée ou accès refusé. Rechargez la page.' : 'Une erreur est survenue.';
+        }
+        json.ok = reponse.ok && json.ok !== false;
+        return json;
+      });
+    }).catch(function () {
+      return { ok: false, message: 'Connexion impossible. Réessayez.' };
+    });
+  }
+
+  function lireFeries(element) {
+    try { return JSON.parse(element.getAttribute('data-feries') || '[]'); } catch (e) { return []; }
+  }
+
+  // Jour ouvrable : ni samedi, ni dimanche, ni jour férié (le serveur revérifie toujours).
+  function estOuvrable(texte, feries) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(texte)) { return false; }
+    var d = new Date(texte + 'T00:00:00');
+    if (isNaN(d.getTime())) { return false; }
+    var jour = d.getDay();
+    return jour !== 0 && jour !== 6 && feries.indexOf(texte) === -1;
+  }
+
+  function controlerDate(input, feries) {
+    var retour = input.parentNode.querySelector('.invalid-feedback');
+    var message = '';
+    if (input.value && !estOuvrable(input.value, feries)) {
+      message = 'Choisissez un jour ouvrable (ni week-end, ni jour férié).';
+    }
+    input.setCustomValidity(message);
+    if (retour) { retour.textContent = message || input.getAttribute('data-message-defaut') || 'Indiquez une date valide.'; }
+  }
+
+  function minutes(v) {
+    var p = v.split(':');
+    return Number(p[0]) * 60 + Number(p[1]);
+  }
+
+  function reactiver(form) {
+    form.querySelectorAll('input, select, textarea, button').forEach(function (el) { el.disabled = false; });
+  }
+
+  // ---------- Filtre de tableau ----------
+
   document.querySelectorAll('[data-table-filter]').forEach(function (input) {
     var table = document.querySelector(input.getAttribute('data-table-filter'));
     var vide = document.querySelector(input.getAttribute('data-empty-message') || '');
@@ -18,129 +77,195 @@
     });
   });
 
+  // ---------- Marquer une absence (boîte modale) ----------
+
   var modal = document.getElementById('modal-absence');
   if (modal) {
     var form = modal.querySelector('form');
     var conf = modal.querySelector('#absence-confirmation');
+    var erreur = modal.querySelector('#absence-erreur');
     var champNom = modal.querySelector('#absence-employe-nom');
     var champId = modal.querySelector('#absence-employe-id');
-    var today = modal.getAttribute('data-today');
-    var feedback = document.getElementById('equipe-feedback');
-    var kpiPresents = document.getElementById('kpi-presents');
-    var courant = { id: '', nom: '' };
+    var champDate = modal.querySelector('#absence-date');
+    var feriesAbsence = lireFeries(modal);
 
     modal.addEventListener('show.bs.modal', function (event) {
       var btn = event.relatedTarget;
-      if (btn) {
-        courant.id = btn.getAttribute('data-id') || '';
-        courant.nom = btn.getAttribute('data-nom') || '';
-      }
-      champNom.textContent = courant.nom;
-      champId.value = courant.id;
       form.reset();
+      reactiver(form);
       form.classList.remove('was-validated');
-      form.setAttribute('data-confirmation-text', 'Absence de ' + courant.nom + ' enregistrée.');
+      if (btn) {
+        champId.value = btn.getAttribute('data-id') || '';
+        champNom.textContent = btn.getAttribute('data-nom') || '';
+        form.setAttribute('data-confirmation-text', 'Absence de ' + (btn.getAttribute('data-nom') || '') + ' enregistrée.');
+      }
       if (conf) { conf.classList.add('d-none'); }
+      if (erreur) { erreur.classList.add('d-none'); }
+      controlerDate(champDate, feriesAbsence);
     });
 
+    champDate.addEventListener('input', function () { controlerDate(champDate, feriesAbsence); });
+
     form.addEventListener('form:valid', function () {
-      var date = form.elements.date ? form.elements.date.value : '';
-      var ligne = document.querySelector('#table-equipe tr[data-emp="' + courant.id + '"]');
-      var texte = 'Absence de ' + courant.nom + ' enregistrée.';
-
-      if (ligne && date === today) {
-        var badge = ligne.querySelector('.js-statut');
-        if (badge && badge.classList.contains('badge-status--success')) {
-          badge.classList.remove('badge-status--success');
-          badge.classList.add('badge-status--danger');
-          badge.textContent = badge.getAttribute('data-feminin') === '1' ? 'Absente' : 'Absent';
-          if (kpiPresents) {
-            kpiPresents.textContent = String(Math.max(0, (parseInt(kpiPresents.textContent, 10) || 0) - 1));
-          }
-        }
-      }
-      if (feedback) {
-        feedback.textContent = texte + ' (démonstration : rien n’est encore envoyé au serveur)';
-        feedback.classList.remove('d-none');
-      }
-
       window.setTimeout(function () {
         var instance = window.bootstrap && window.bootstrap.Modal.getInstance(modal);
         if (instance) { instance.hide(); }
-      }, 900);
+        window.location.reload();
+      }, 1100);
     });
   }
+
+  // ---------- Valider des heures supplémentaires ----------
 
   document.querySelectorAll('.js-valider-hs').forEach(function (btn) {
     btn.addEventListener('click', function () {
-      var tr = btn.closest('tr');
-      var badge = tr.querySelector('.js-hs-etat');
-      var h = parseInt(tr.getAttribute('data-h'), 10) || 0;
+      var retour = document.getElementById('hs-feedback');
+      var erreur = document.getElementById('hs-erreur');
+      btn.disabled = true;
+      if (erreur) { erreur.classList.add('d-none'); }
 
-      badge.classList.remove('badge-status--warning');
-      badge.classList.add('badge-status--success');
-      badge.textContent = 'Intégrées';
-
-      var cell = btn.parentNode;
-      cell.innerHTML = '<span class="data-table__muted" aria-hidden="true">—</span><span class="visually-hidden">Aucune action</span>';
-
-      var attente = document.getElementById('kpi-hs-attente');
-      var integrees = document.getElementById('kpi-hs-integrees');
-      var meta = document.getElementById('kpi-hs-attente-meta');
-      if (attente && integrees) {
-        var a = Math.max(0, (parseInt(attente.textContent, 10) || 0) - h);
-        attente.textContent = a + ' h';
-        integrees.textContent = ((parseInt(integrees.textContent, 10) || 0) + h) + ' h';
-      }
-      if (meta) {
-        var restantes = document.querySelectorAll('.js-valider-hs').length;
-        meta.textContent = restantes + ' déclaration' + (restantes > 1 ? 's' : '') + ' en attente';
-      }
-
-      var fb = document.getElementById('hs-feedback');
-      if (fb) {
-        fb.textContent = 'Heures de ' + (btn.getAttribute('data-nom') || '') + ' validées (démonstration : rien n’est encore envoyé au serveur).';
-        fb.classList.remove('d-none');
-      }
+      poster('/api/heure_sup_valider.php', { id: btn.getAttribute('data-id') }).then(function (res) {
+        if (!res.ok) {
+          btn.disabled = false;
+          if (erreur) {
+            erreur.textContent = res.message;
+            erreur.classList.remove('d-none');
+            erreur.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+          return;
+        }
+        if (retour) {
+          retour.textContent = res.message;
+          retour.classList.remove('d-none');
+        }
+        window.setTimeout(function () { window.location.reload(); }, 1000);
+      });
     });
   });
 
-  var debut = document.getElementById('hs-debut');
-  var fin = document.getElementById('hs-fin');
-  var duree = document.getElementById('hs-duree');
+  // ---------- Déclarer des heures supplémentaires ----------
+  // Les heures commencent à l'heure de fin de journée (data-debut) : seule l'heure de fin est saisie.
 
-  function minutes(v) {
-    var p = v.split(':');
-    return Number(p[0]) * 60 + Number(p[1]);
-  }
+  var formHs = document.getElementById('form-hs');
+  if (formHs) {
+    var date = document.getElementById('hs-date');
+    var fin = document.getElementById('hs-fin');
+    var duree = document.getElementById('hs-duree');
+    var boite = duree ? duree.closest('.duration-box') : null;
+    var feriesHs = lireFeries(formHs);
+    var debutHs = fin.getAttribute('data-debut');
+    var finMax = fin.getAttribute('data-max');
 
-  function majDuree() {
-    if (!debut || !fin || !duree) { return; }
-    var boite = duree.closest('.duration-box');
-    if (!debut.value || !fin.value) {
-      duree.textContent = '—';
-      return;
-    }
-    var d = minutes(fin.value) - minutes(debut.value);
-    if (d <= 0) {
-      fin.setCustomValidity('L’heure de fin doit être après l’heure de début.');
-      fin.classList.add('is-invalid');
-      if (boite) { boite.classList.add('is-invalid'); }
-      duree.textContent = '—';
-      return;
-    }
-    fin.setCustomValidity('');
-    fin.classList.remove('is-invalid');
-    if (boite) { boite.classList.remove('is-invalid'); }
-    var h = Math.floor(d / 60);
-    var m = d % 60;
-    duree.textContent = h + ' h' + (m ? ' ' + (m < 10 ? '0' : '') + m : '');
-  }
+    var majDuree = function () {
+      var retour = fin.parentNode.querySelector('.invalid-feedback');
+      var message = '';
+      var valide = false;
+      if (!fin.value) {
+        duree.textContent = '—';
+        fin.setCustomValidity('');
+        return;
+      }
+      var d = minutes(fin.value) - minutes(debutHs);
+      if (minutes(fin.value) > minutes(finMax)) {
+        message = 'Les heures supplémentaires ne peuvent pas dépasser ' + finMax + '.';
+      } else if (d <= 0) {
+        message = 'L’heure de fin doit être après ' + debutHs + '.';
+      } else {
+        valide = true;
+      }
+      fin.setCustomValidity(message);
+      fin.classList.toggle('is-invalid', !valide);
+      if (boite) { boite.classList.toggle('is-invalid', !valide); }
+      if (retour) { retour.textContent = message || 'Indiquez l’heure de fin.'; }
+      if (!valide) { duree.textContent = '—'; return; }
+      var h = Math.floor(d / 60);
+      var m = d % 60;
+      duree.textContent = h + ' h' + (m ? ' ' + (m < 10 ? '0' : '') + m : '');
+    };
 
-  if (debut && fin) {
-    debut.addEventListener('input', majDuree);
+    date.addEventListener('input', function () { controlerDate(date, feriesHs); });
     fin.addEventListener('input', majDuree);
+    controlerDate(date, feriesHs);
     majDuree();
+
+    formHs.addEventListener('form:valid', function () {
+      window.setTimeout(function () { window.location.href = 'heures_sup_cd.php'; }, 1500);
+    });
+  }
+
+  // ---------- Graphique : évolution des heures supplémentaires ----------
+
+  var canvasHs = document.getElementById('graph-hs');
+  if (canvasHs) {
+    var erreurGraph = document.getElementById('graph-hs-erreur');
+    var echecGraph = function (texte) {
+      if (erreurGraph) { erreurGraph.textContent = texte; erreurGraph.classList.remove('d-none'); }
+    };
+    var couleur = function (nom, defaut) {
+      var v = getComputedStyle(document.documentElement).getPropertyValue(nom).trim();
+      return v || defaut;
+    };
+    var formatHeures = function (n) {
+      var min = Math.round(Number(n) * 60);
+      return Math.floor(min / 60) + ' h' + (min % 60 ? ' ' + (min % 60 < 10 ? '0' : '') + (min % 60) : '');
+    };
+
+    var dessinerHs = function (stats) {
+      Chart.defaults.font.family = couleur('--font-family-base', 'system-ui, sans-serif');
+      Chart.defaults.color = couleur('--color-text-muted', '#606B7A');
+      new Chart(canvasHs, {
+        type: 'bar',
+        data: {
+          labels: stats.mois,
+          datasets: [
+            { label: 'Intégrées à la paie', data: stats.heures.integree, backgroundColor: couleur('--color-success', '#237447'), stack: 'h' },
+            { label: 'Validées', data: stats.heures.validee_chef, backgroundColor: couleur('--color-primary', '#157347'), stack: 'h' },
+            { label: 'À valider', data: stats.heures.saisie, backgroundColor: couleur('--color-warning', '#A85C08'), stack: 'h' }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          scales: {
+            x: { stacked: true, grid: { display: false } },
+            y: { stacked: true, beginAtZero: true, grid: { color: couleur('--color-border', '#DCE1E7') }, title: { display: true, text: 'Heures' } }
+          },
+          plugins: {
+            legend: { position: 'bottom' },
+            tooltip: { callbacks: { label: function (c) { return c.dataset.label + ' : ' + formatHeures(c.parsed.y); } } }
+          }
+        }
+      });
+      var resume = document.getElementById('resume-hs');
+      if (resume) {
+        var somme = function (t) { return t.reduce(function (a, b) { return a + b; }, 0); };
+        resume.textContent = formatHeures(somme(stats.total)) + ' d’heures supplémentaires en ' + stats.annee + ' : ' +
+          formatHeures(somme(stats.heures.integree)) + ' intégrées, ' + formatHeures(somme(stats.heures.validee_chef)) +
+          ' validées, ' + formatHeures(somme(stats.heures.saisie)) + ' à valider.';
+      }
+    };
+
+    var chargerHs = function () {
+      fetch('/api/heure_sup_statistiques.php?annee=' + new Date().getFullYear(), { headers: { 'Accept': 'application/json' } })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok && j.ok !== false, json: j }; }); })
+        .then(function (res) {
+          if (!res.ok) { echecGraph(res.json.message || 'Statistiques indisponibles.'); return; }
+          dessinerHs(res.json);
+        })
+        .catch(function () { echecGraph('Impossible de charger les statistiques.'); });
+    };
+
+    // Chart.js est servi en local (public/js/vendor/chart.umd.min.js) ; repli sur le CDN s'il est absent.
+    if (window.Chart) {
+      chargerHs();
+    } else {
+      var balise = document.createElement('script');
+      balise.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js';
+      balise.onload = chargerHs;
+      balise.onerror = function () { echecGraph('Chart.js est introuvable : placez chart.umd.min.js dans public/js/vendor/.'); };
+      document.head.appendChild(balise);
+    }
   }
 
   document.querySelectorAll('[data-autosubmit]').forEach(function (sel) {

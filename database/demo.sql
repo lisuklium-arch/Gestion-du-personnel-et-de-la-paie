@@ -67,6 +67,14 @@ INSERT INTO poste_rubrique (poste_id, rubrique_id, montant) VALUES
 INSERT INTO parametre_systeme (cle, valeur, description) VALUES
  ('majoration_heures_sup_pct', '25',     'Majoration des heures supplémentaires (%)'),
  ('heures_mensuelles_defaut',  '173.33', 'Heures mensuelles par défaut'),
- ('cotisation_cnps_pct',       '2.8',    'Taux de cotisation salariale (%)'),
+ ('cotisation_cnps_pct',       '4.2',    'Taux de cotisation salariale CNPS (%)'),
+ ('cotisation_cnps_plafond',   '750000', 'Plafond mensuel de l''assiette CNPS (FCFA)'),
+ ('cotisation_cnps_patronale_pct', '11.2', 'Taux de cotisation patronale CNPS (%)'),
  ('seuil_anomalie_net_pct',    '30',     'Écart de net (%) déclenchant une anomalie'),
- ('droit_annuel_defaut_jours', '18',     'Droit annuel de congé par défaut (jours)');
+ ('droit_annuel_defaut_jours', '18',     'Droit annuel de congé par défaut (jours)'),
+ ('avance_max_pct_salaire',        '50', 'Plafond d''une avance (% du salaire de base)'),
+ ('avance_max_demandes_ouvertes',  '1',  'Demandes d''avance en attente autorisées par employé'),
+ ('avance_mois_max_retenue',       '3',  'Nombre de mois de retenue proposés'),
+ ('avance_jour_limite_demande',    '0',  'Jour limite du mois pour une retenue sur le mois en cours (0 = retenue toujours le mois suivant)'),
+ ('heures_sup_heure_debut',        '18', 'Heure à laquelle commencent les heures supplémentaires (18 = 18:00)'),
+ ('heures_sup_heure_fin_max',      '21', 'Heure limite des heures supplémentaires (21 = 21:00)');

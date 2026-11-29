@@ -2,6 +2,11 @@
 require_once __DIR__ . '/../../config/init.php';
 exigerRole(['rh']);
 require_once __DIR__ . '/donnees_demo_rh.php';
+require_once __DIR__ . '/../../models/Utilisateur.php';
+require_once __DIR__ . '/../../models/Notification.php';
+require_once __DIR__ . '/../../models/JournalAction.php';
+require_once __DIR__ . '/../../services/AvanceRhService.php';
+require_once __DIR__ . '/../../services/MailService.php';
 
 function objetDemande(string $type, array $d): string
 {
@@ -14,7 +19,7 @@ function objetDemande(string $type, array $d): string
     if ($type === 'attestations') {
         return $d['type'];
     }
-    return montant($d['montant']) . ' • ' . MOIS_MIN[(int) substr((string) array_key_first($d['mois']), 5, 2)];
+    return '';
 }
 
 $espace = 'rh';
@@ -26,15 +31,36 @@ if (!isset($demandes[$type])) {
     $type = 'conges';
 }
 
-$file = $demandes[$type];
-$ref = (string) ($_GET['ref'] ?? '');
-if (!isset($file[$ref])) {
-    $ref = (string) array_key_first($file);
-}
+$avRh = new AvanceRhService(
+    new AvanceSalaire($pdo),
+    new JournalService(new JournalAction($pdo)),
+    new NotificationService(new Notification($pdo), new Utilisateur($pdo), new MailService($cfg['mail']))
+);
+$anneeCourante = (int) date('Y');
+$fileAvances = $avRh->file();
+$nbParType = array_map('count', $demandes);
+$nbParType['avances'] = count($fileAvances);   // les avances viennent de la base, plus des données de démonstration
 
-$d = $file[$ref] ?? null;
-$demandeur = $d ? $annuaire[$d['emp']] : null;
-$total = array_sum(array_map('count', $demandes));
+if ($type === 'avances') {
+    // Aucune demande n'est sélectionnée d'office : le dossier s'affiche au clic sur une référence.
+    $file = $fileAvances;
+    $refAvance = (int) ($_GET['ref'] ?? 0);
+    $ref = '';
+    $d = null;
+    $demandeur = null;
+    $scripts[] = 'forms.js';
+    $scripts[] = 'vendor/chart.umd.min.js';
+    $scripts[] = 'avances_rh.js';
+} else {
+    $file = $demandes[$type];
+    $ref = (string) ($_GET['ref'] ?? '');
+    if (!isset($file[$ref])) {
+        $ref = (string) array_key_first($file);
+    }
+    $d = $file[$ref] ?? null;
+    $demandeur = $d ? $annuaire[$d['emp']] : null;
+}
+$total = array_sum($nbParType);
 
 $pageTitle = 'Demandes à traiter';
 $titrePage = 'Demandes à traiter — ' . $demandesParType[$type]['libelle'];
@@ -53,18 +79,6 @@ if ($d) {
         $avant = $demandeur['acquis'] - $demandeur['pris'];
         $pourChef = $d['avis'] === null;
     }
-
-    if ($type === 'avances') {
-        ob_start();
-        ?>
-        <div class="mb-3">
-          <label for="decision-retenue" class="form-label">Mois de retenue</label>
-          <select id="decision-retenue" name="mois_retenue" class="form-select"><?= optionsSelect($d['mois']) ?></select>
-        </div>
-        <?php
-        $decAvant = ob_get_clean();
-        $decValider = 'Avance ' . $ref . ' accordée. Elle sera retenue sur la paie du mois choisi.';
-    }
 }
 
 include __DIR__ . '/../layout/debut_page.php';
@@ -73,11 +87,12 @@ include __DIR__ . '/../layout/debut_page.php';
         <nav aria-label="Types de demande">
           <ul class="tabs-pills">
             <?php foreach ($demandesParType as $cle => $info): ?>
-              <li><a class="tab-pill<?= $cle === $type ? ' is-active' : '' ?>" href="?type=<?= h($cle) ?>"<?= $cle === $type ? ' aria-current="page"' : '' ?>><?= h($info['libelle']) ?> (<?= count($demandes[$cle]) ?>)</a></li>
+              <li><a class="tab-pill<?= $cle === $type ? ' is-active' : '' ?>" href="?type=<?= h($cle) ?>"<?= $cle === $type ? ' aria-current="page"' : '' ?>><?= h($info['libelle']) ?> (<?= (int) $nbParType[$cle] ?>)</a></li>
             <?php endforeach; ?>
           </ul>
         </nav>
 
+<?php if ($type === 'avances'): include __DIR__ . '/demandes_avances_rh.php'; else: ?>
         <section class="card-panel">
           <div class="card-panel__head">
             <span class="icon-tile icon-tile--sm icon-tile--warning"><i class="fa-regular fa-clock" aria-hidden="true"></i></span>
@@ -150,11 +165,6 @@ include __DIR__ . '/../layout/debut_page.php';
                   <dt>Document préparé</dt>
                   <dd class="file-box"><i class="fa-regular fa-file-pdf" aria-hidden="true"></i><p><?= h($d['fichier'][0]) ?> • <?= h($d['fichier'][1]) ?></p></dd>
                 </div>
-              <?php else: ?>
-                <div><dt>Montant demandé</dt><dd><?= h(montant($d['montant'])) ?></dd></div>
-                <div><dt>Salaire de base</dt><dd><?= h(montant($d['base'])) ?></dd></div>
-                <div><dt>Motif</dt><dd><?= h($d['motif']) ?></dd></div>
-                <div><dt>Dernière avance</dt><dd><?= h($d['derniere']) ?></dd></div>
               <?php endif; ?>
             </dl>
 
@@ -166,14 +176,13 @@ include __DIR__ . '/../layout/debut_page.php';
                 <span>Valider met à jour uniquement le champ <?= h(strtolower($d['champ'])) ?>. L’ancienne et la nouvelle valeur restent conservées dans la demande. Un refus laisse le dossier inchangé.</span>
               <?php elseif ($type === 'attestations'): ?>
                 <span>Après validation, le document est mis à disposition dans les documents personnels de <?= h($prenom) ?>. En cas de refus, aucun document n’est publié.</span>
-              <?php else: ?>
-                <span>Valider accorde l’avance ; elle sera retenue lors du calcul de la paie du mois de retenue choisi. Aucun paiement en ligne n’est effectué dans cette application.</span>
               <?php endif; ?>
             </div>
           </section>
 
           <?php include __DIR__ . '/../gestion/decision.php'; ?>
         </div>
+<?php endif; ?>
 <?php endif; ?>
 
 <?php include __DIR__ . '/../layout/fin_page.php'; ?>

@@ -167,6 +167,49 @@
     reactiver:  { classe: 'btn-neutral',       icone: 'fa-rotate-right', libelle: 'Réactiver' }
   };
 
+  document.querySelectorAll('[data-annuler-avance]').forEach(function (bouton) {
+    var libelle = bouton.querySelector('[data-libelle]');
+    var texteInitial = libelle.textContent;
+    var minuterie = null;
+
+    function reinitialiser() {
+      libelle.textContent = texteInitial;
+      bouton.removeAttribute('data-arme');
+    }
+
+    bouton.addEventListener('click', function () {
+      var erreur = document.getElementById(bouton.getAttribute('data-erreur'));
+      var confirmation = document.getElementById(bouton.getAttribute('data-confirmation'));
+
+      if (!bouton.hasAttribute('data-arme')) {
+        bouton.setAttribute('data-arme', '1');
+        libelle.textContent = 'Confirmer l’annulation';
+        clearTimeout(minuterie);
+        minuterie = setTimeout(reinitialiser, 6000);
+        return;
+      }
+
+      clearTimeout(minuterie);
+      bouton.disabled = true;
+      if (erreur) { erreur.classList.add('d-none'); }
+
+      appelCompte(bouton.getAttribute('data-annuler-avance'), { id: bouton.getAttribute('data-valeur') }).then(function (res) {
+        if (!res.ok) {
+          bouton.disabled = false;
+          reinitialiser();
+          if (erreur) {
+            erreur.textContent = res.message;
+            erreur.classList.remove('d-none');
+            erreur.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+          return;
+        }
+        if (confirmation) { afficher(confirmation, res.message); }
+        setTimeout(function () { window.location.reload(); }, 1000);
+      });
+    });
+  });
+
   document.querySelectorAll('[data-compte-action]').forEach(function (bouton) {
     bouton.addEventListener('click', function () {
       var ligne = bouton.closest('[data-compte]');

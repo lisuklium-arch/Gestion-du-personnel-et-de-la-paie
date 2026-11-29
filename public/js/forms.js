@@ -64,7 +64,7 @@
       }).then(function (reponse) {
         return reponse.json().catch(function () { return {}; }).then(function (json) {
           if (reponse.ok && json.ok !== false) {
-            succes(json.statut === 'en_attente' ? form.getAttribute('data-message-role-rh') : '');
+            succes(json.statut === 'en_attente' ? form.getAttribute('data-message-role-rh') : (form.hasAttribute('data-message-serveur') ? json.message : ''));
             form.querySelectorAll('input, select, button').forEach(function (el) { el.disabled = true; });
           } else {
             echec(json.message || (reponse.status === 403 ? 'Session expirée ou accès refusé. Rechargez la page.' : 'Une erreur est survenue.'));

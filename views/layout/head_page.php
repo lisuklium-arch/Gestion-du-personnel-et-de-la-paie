@@ -14,5 +14,8 @@
 <link rel="stylesheet" href="/public/css/cd.css">
 <link rel="stylesheet" href="/public/css/gestion.css">
 <link rel="stylesheet" href="/public/css/notifications.css">
+<?php foreach ($styles ?? [] as $feuille): ?>
+<link rel="stylesheet" href="/public/css/<?= h($feuille) ?>">
+<?php endforeach; ?>
 <script src="/public/js/notifications.js" defer></script>
 <script src="/public/js/deconnexion.js" defer></script>

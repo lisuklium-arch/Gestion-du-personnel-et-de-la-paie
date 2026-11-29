@@ -1,17 +1,23 @@
 <?php
 require_once __DIR__ . '/../../config/init.php';
-exigerRole(['rh']);
-require_once __DIR__ . '/donnees_demo_rh.php';
+$espace = $espace ?? 'rh'; // la page est partagée avec le DG (parametres_dg.php)
+exigerRole([$espace]);
+require_once __DIR__ . '/../gestion/donnees_entreprise.php';
 require_once __DIR__ . '/../gestion/aides_gestion.php';
 require_once __DIR__ . '/../../models/ParametreSysteme.php';
 require_once __DIR__ . '/../../models/Referentiel.php';
 require_once __DIR__ . '/../../services/ParametreSystemeService.php';
 
-$espace = 'rh';
-$active = 'rh_parametres';
+$active = $active ?? 'rh_parametres';
 $pageTitle = 'Paramètres';
 $sousTitre = 'Paramètres système et référentiels • Cliquez sur une ligne pour modifier';
 $scripts = ['forms.js', 'gestion.js'];
+
+$entrepriseInfo = null;
+if ($espace === 'dg') {
+    require_once __DIR__ . '/../../models/Entreprise.php';
+    $entrepriseInfo = (new Entreprise($pdo))->obtenir() ?? [];
+}
 
 $referentiel = new Referentiel($pdo);
 $parametres = (new ParametreSysteme($pdo))->lister();
@@ -50,6 +56,56 @@ $reglesParam = $paramChoisi !== null ? (ParametreSystemeService::REGLES[$paramCh
 
 include __DIR__ . '/../layout/debut_page.php';
 ?>
+
+        <?php if ($entrepriseInfo !== null): ?>
+        <section class="card-panel" id="form-entreprise">
+          <div class="card-panel__head">
+            <span class="icon-tile icon-tile--sm"><i class="fa-regular fa-building" aria-hidden="true"></i></span>
+            <h2 class="card-panel__title">Informations de l’entreprise</h2>
+          </div>
+          <p class="text-muted">Ces informations apparaissent en en-tête des bulletins de paie.</p>
+          <div id="entreprise-confirmation" class="alert alert-success d-none" role="status" aria-live="polite">
+            <i class="fa-solid fa-circle-check me-1" aria-hidden="true"></i><span data-confirmation-label>Informations enregistrées.</span>
+          </div>
+          <div id="entreprise-erreur" class="alert alert-danger d-none" role="alert"></div>
+          <form class="needs-validation" novalidate data-api="/api/entreprise_enregistrer.php" data-confirmation="entreprise-confirmation" data-erreur="entreprise-erreur" data-recharger>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label for="ent-nom" class="form-label">Nom</label>
+                <input type="text" id="ent-nom" name="nom" class="form-control" maxlength="150" value="<?= h($entrepriseInfo['nom'] ?? '') ?>" required>
+                <div class="invalid-feedback">Indiquez le nom de l’entreprise.</div>
+              </div>
+              <div class="col-md-6">
+                <label for="ent-rs" class="form-label">Raison sociale</label>
+                <input type="text" id="ent-rs" name="raison_sociale" class="form-control" maxlength="150" value="<?= h($entrepriseInfo['raison_sociale'] ?? '') ?>" required>
+                <div class="invalid-feedback">Indiquez la raison sociale.</div>
+              </div>
+              <div class="col-12">
+                <label for="ent-adresse" class="form-label">Adresse</label>
+                <input type="text" id="ent-adresse" name="adresse" class="form-control" maxlength="255" value="<?= h($entrepriseInfo['adresse'] ?? '') ?>" required>
+                <div class="invalid-feedback">Indiquez l’adresse.</div>
+              </div>
+              <div class="col-md-4">
+                <label for="ent-cp" class="form-label">Code postal</label>
+                <input type="text" id="ent-cp" name="code_postal" class="form-control" maxlength="10" pattern="[A-Za-z0-9][A-Za-z0-9 \-]{1,9}" value="<?= h($entrepriseInfo['code_postal'] ?? '') ?>" required>
+                <div class="invalid-feedback">Indiquez un code postal valide.</div>
+              </div>
+              <div class="col-md-4">
+                <label for="ent-ville" class="form-label">Ville <small class="text-muted">(facultatif)</small></label>
+                <input type="text" id="ent-ville" name="ville" class="form-control" maxlength="100" value="<?= h($entrepriseInfo['ville'] ?? '') ?>">
+              </div>
+              <div class="col-md-4">
+                <label for="ent-siret" class="form-label">SIRET <small class="text-muted">(facultatif)</small></label>
+                <input type="text" id="ent-siret" name="siret" class="form-control" maxlength="20" inputmode="numeric" pattern="[0-9 ]{9,20}" value="<?= h($entrepriseInfo['siret'] ?? '') ?>">
+                <div class="invalid-feedback">Chiffres uniquement (9 à 20).</div>
+              </div>
+            </div>
+            <div class="app-form-actions mt-3">
+              <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check me-2" aria-hidden="true"></i>Enregistrer</button>
+            </div>
+          </form>
+        </section>
+        <?php endif; ?>
 
         <div class="duo">
           <section class="card-panel">
