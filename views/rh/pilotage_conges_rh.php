@@ -5,6 +5,8 @@ require_once __DIR__ . '/../layout/conges_helpers.php';
 exigerRole(['rh']);
 $svc = new CongesPilotageService($pdo);
 $kpis = $svc->kpis();
+$statsM = $svc->statsMensuelles((int)date('Y'));
+$statsA = $svc->statsAnnuelles(4);
 $etapes = $svc->fileParEtape();
 $retard = $svc->absencesJustificatifEnRetard(3);
 $mois = (int) ($_GET['mois'] ?? date('n'));
@@ -46,11 +48,41 @@ $alertes = $svc->alertesChevauchementEquipe($ev['debut'], $ev['fin'], 2);
         <div class="dc-kpi"><span class="dc-kpi__label">Départs ≤ 30 j.</span><span class="dc-kpi__value"><?= (int)$kpis['departs_30j'] ?></span></div>
       </div>
 
-      <div class="dc-actions mb-3">
-        <a class="btn btn-neutral" href="soldes_annee_rh.php">Soldes / année</a>
-        <a class="btn btn-neutral" href="export_conges_rh.php">Export CSV</a>
-        <a class="btn btn-neutral" href="conges_rh.php">Décisions</a>
-      </div>
+      <p class="small text-muted mb-3">Navigation : menu <strong>Congés</strong> (Demandes, Soldes, Export…).</p>
+
+      
+      <section class="card-panel dc-elevated mb-3">
+        <h2 class="card-panel__title">Évolution <?= (int)date('Y') ?> (par mois)</h2>
+        <div class="table-responsive">
+          <table class="table dc-table mb-0">
+            <thead><tr><th>Mois</th><th>Demandes</th><th>Approuvées</th><th>Refusées</th><th>Annulées</th></tr></thead>
+            <tbody>
+            <?php
+            $noms = [1=>'Jan',2=>'Fév',3=>'Mar',4=>'Avr',5=>'Mai',6=>'Juin',7=>'Juil',8=>'Aoû',9=>'Sep',10=>'Oct',11=>'Nov',12=>'Déc'];
+            foreach ($statsM as $s): ?>
+              <tr>
+                <td><?= h($noms[(int)$s['mois']]) ?></td>
+                <td><?= (int)$s['total'] ?></td>
+                <td><?= (int)$s['approuvees'] ?></td>
+                <td><?= (int)$s['refusees'] ?></td>
+                <td><?= (int)$s['annulees'] ?></td>
+              </tr>
+            <?php endforeach; ?>
+            </tbody>
+          </table>
+        </div>
+        <h3 class="h6 mt-3">Par année</h3>
+        <div class="table-responsive">
+          <table class="table dc-table mb-0">
+            <thead><tr><th>Année</th><th>Demandes</th><th>Approuvées</th></tr></thead>
+            <tbody>
+            <?php foreach ($statsA as $s): ?>
+              <tr><td><?= (int)$s['a'] ?></td><td><?= (int)$s['total'] ?></td><td><?= (int)$s['approuvees'] ?></td></tr>
+            <?php endforeach; ?>
+            </tbody>
+          </table>
+        </div>
+      </section>
 
       <?php if ($alertes): ?>
       <section class="card-panel dc-elevated mb-3">

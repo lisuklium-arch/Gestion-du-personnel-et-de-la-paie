@@ -33,7 +33,11 @@ $vals = $svc->validationsDe($id);
   </style>
 </head>
 <body>
-  <p class="no-print"><button onclick="window.print()">Imprimer / Enregistrer en PDF</button></p>
+  <p class="no-print" style="display:flex;gap:1rem;flex-wrap:wrap;align-items:center">
+    <a href="conge_detail_employe.php?id=<?= (int)$d['id'] ?>">&larr; Retour à la demande</a>
+    <a href="conges_employe.php">Mes congés</a>
+    <button type="button" onclick="window.print()">Imprimer / Enregistrer en PDF</button>
+  </p>
   <h1>PerPay — Demande de congé n°<?= (int)$d['id'] ?></h1>
   <p class="meta">Statut : <?= h($lib) ?> · Édité le <?= h(date('d/m/Y H:i')) ?></p>
   <table>

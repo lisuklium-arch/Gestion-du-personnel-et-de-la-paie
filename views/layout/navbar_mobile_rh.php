@@ -5,7 +5,7 @@ require __DIR__ . '/nav_items_rh.php';
     <?php
     $bottomMap = [
         'rh_tableau'  => $rhItems['rh_tableau'] ?? null,
-        'rh_conges'   => ['label' => 'Congés', 'short' => 'Congés', 'icon' => 'fa-regular fa-calendar', 'url' => $rhBase . 'conges_rh.php'],
+        'rh_demandes' => ['label' => 'Congés', 'short' => 'Congés', 'icon' => 'fa-regular fa-calendar', 'url' => $rhBase . 'conges_rh.php'],
         'rh_employes' => $rhItems['rh_employes'] ?? null,
         'rh_paie'     => $rhItems['rh_paie'] ?? null,
     ];
@@ -13,7 +13,7 @@ require __DIR__ . '/nav_items_rh.php';
         if (!$item) {
             continue;
         }
-        $on = ($key === $active) || ($key === 'rh_conges' && isset($rhCongesItems[$active]));
+        $on = ($key === $active) || (in_array($key, ['rh_conges','rh_demandes'], true) && isset($rhCongesItems[$active]));
     ?>
         <a class="app-bottom-nav__link<?= $on ? ' is-active' : '' ?>" href="<?= $item['url'] ?>">
             <i class="<?= $item['icon'] ?>" aria-hidden="true"></i>

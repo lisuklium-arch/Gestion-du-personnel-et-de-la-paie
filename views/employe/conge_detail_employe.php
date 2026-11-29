@@ -48,6 +48,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'annul
     exit;
 }
 [$lib, $cls] = conge_statut_badge($d['statut']);
+$refusCommentaires = [];
+foreach ($vals as $vv) {
+    if (in_array($vv['decision'] ?? '', ['refuse', 'defavorable'], true) && !empty($vv['commentaire'])) {
+        $refusCommentaires[] = $vv;
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -79,6 +85,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'annul
       <div class="dc-split">
         <section class="card-panel">
           <p><span class="dc-badge <?= h($cls) ?>"><?= h($lib) ?></span></p>
+          <?php if ($refusCommentaires): ?>
+            <div class="dc-alert dc-alert--err">
+              <strong>Motif de refus / avis défavorable</strong>
+              <?php foreach ($refusCommentaires as $rc): ?>
+                <div class="small mt-1"><?= h(strtoupper($rc['etape'])) ?> · <?= h($rc['commentaire']) ?>
+                  <span class="text-muted">(<?= h($rc['date_decision'] ?? '') ?>)</span></div>
+              <?php endforeach; ?>
+            </div>
+          <?php endif; ?>
           <dl class="row mb-0">
             <dt class="col-sm-4">Type</dt><dd class="col-sm-8"><?= h($d['type_libelle']) ?></dd>
             <dt class="col-sm-4">Période</dt>

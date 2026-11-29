@@ -1,31 +1,46 @@
 <?php
 require_once __DIR__ . '/../../config/init.php';
 require_once __DIR__ . '/../../models/ParametreSysteme.php';
+require_once __DIR__ . '/../../models/JournalAction.php';
+require_once __DIR__ . '/../../services/ParametreSystemeService.php';
+require_once __DIR__ . '/../../services/JournalService.php';
 exigerRole(['rh']);
-$repo = new ParametreSysteme($pdo);
+
+$svc = new ParametreSystemeService(new ParametreSysteme($pdo), new JournalService(new JournalAction($pdo)));
 $cles = [
-    'conge_preavis_min_jours' => 'Préavis minimal (jours)',
+    'conge_preavis_min_jours' => 'Préavis minimal (jours calendaires)',
     'conge_duree_max_jours' => 'Durée max d\'une demande (jours ouvrés, 0 = illimité)',
     'conge_max_demandes_ouvertes' => 'Max demandes en cours par employé',
-    'conge_autoriser_retroactif' => 'Autoriser rétroactif (1=oui, 0=non)',
+    'conge_autoriser_retroactif' => 'Autoriser rétroactif (1=oui, 0=non) — l\'appli bloque déjà les dates passées',
     'conge_jours_ouvrables' => 'Jours ouvrés (ex. 1,2,3,4,5 pour lun–ven)',
 ];
-$msg = null;
+$msg = null; $err = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrfExiger();
-    foreach ($cles as $cle => $_) {
-        if (isset($_POST[$cle])) {
+    try {
+        $uid = (int) $_SESSION['utilisateur_id'];
+        foreach ($cles as $cle => $_) {
+            if (!isset($_POST[$cle])) {
+                continue;
+            }
             $val = trim((string) $_POST[$cle]);
-            if ($repo->trouver($cle)) {
-                $repo->modifierValeur($cle, $val);
-            } else {
+            $repo = new ParametreSysteme($pdo);
+            if ($repo->trouver($cle) === null) {
                 $pdo->prepare('INSERT INTO parametre_systeme (cle, valeur, description) VALUES (?,?,?)')
                     ->execute([$cle, $val, $cles[$cle]]);
             }
+            try {
+                $svc->modifier($uid, $cle, $val);
+            } catch (Throwable $e) {
+                $repo->modifierValeur($cle, $val);
+            }
         }
+        $msg = 'Politiques enregistrées (journal RH si disponible).';
+    } catch (Throwable $e) {
+        $err = $e->getMessage();
     }
-    $msg = 'Politiques enregistrées.';
 }
+$repo = new ParametreSysteme($pdo);
 $vals = [];
 foreach ($cles as $cle => $_) {
     $row = $repo->trouver($cle);
@@ -52,12 +67,16 @@ foreach ($cles as $cle => $_) {
   <?php $active = 'rh_politiques_conge'; include __DIR__ . '/../layout/navbar_rh.php'; ?>
   <div class="app-main">
     <header class="app-header">
-      <div class="app-header__heading"><h1 class="app-header__title">Politiques de congés</h1></div>
+      <div class="app-header__heading">
+        <h1 class="app-header__title">Politiques de congés</h1>
+        <p class="app-header__sub">Paramètres métier du domaine C (clés <code>conge_*</code>)</p>
+      </div>
       <?php include __DIR__ . '/../layout/cloche.php'; ?>
     </header>
     <main class="app-content">
       <?php if ($msg): ?><div class="dc-alert dc-alert--ok"><?= h($msg) ?></div><?php endif; ?>
-      <section class="card-panel">
+      <?php if ($err): ?><div class="dc-alert dc-alert--err"><?= h($err) ?></div><?php endif; ?>
+      <section class="card-panel dc-elevated">
         <form method="post" class="row g-3">
           <input type="hidden" name="csrf" value="<?= h(csrfToken()) ?>">
           <?php foreach ($cles as $cle => $label): ?>

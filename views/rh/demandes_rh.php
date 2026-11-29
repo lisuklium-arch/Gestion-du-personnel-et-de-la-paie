@@ -3,6 +3,12 @@ require_once __DIR__ . '/../../config/init.php';
 exigerRole(['rh']);
 require_once __DIR__ . '/donnees_demo_rh.php';
 
+// Congés : données réelles (éviter le doublon avec la démo)
+if ((string) ($_GET['type'] ?? 'conges') === 'conges') {
+    header('Location: conges_rh.php');
+    exit;
+}
+
 function objetDemande(string $type, array $d): string
 {
     if ($type === 'conges') {

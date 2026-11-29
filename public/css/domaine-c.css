@@ -171,3 +171,20 @@
   border-radius: 50%;
   background: var(--color-primary);
 }
+
+/* Responsive domaine C */
+@media (max-width: 991.98px) {
+  .dc-split { grid-template-columns: 1fr !important; }
+  .dc-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dc-hero { flex-direction: column; align-items: stretch; }
+  .app-content .table-responsive { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .dc-actions { width: 100%; }
+  .dc-actions .btn { flex: 1 1 auto; }
+}
+@media (max-width: 575.98px) {
+  .dc-kpis { grid-template-columns: 1fr; }
+  .dc-kpi__value { font-size: 1.35rem; }
+  .card-panel { padding: 1rem; }
+}
+/* Tables ne cassent pas le shell mobile */
+.dc-table { min-width: 520px; }

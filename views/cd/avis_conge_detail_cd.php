@@ -8,6 +8,10 @@ $svc = new DemandeCongeService($pdo);
 $id = (int) ($_GET['id'] ?? 0);
 $d = $svc->trouver($id);
 if ($d === null) { http_response_code(404); exit('Demande introuvable.'); }
+if (!$svc->chefPeutVoirDemande($id, (int) $_SESSION['utilisateur_id'])) {
+    http_response_code(403);
+    exit('Accès refusé : cette demande ne concerne pas votre département.');
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrfExiger();

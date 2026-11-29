@@ -174,4 +174,51 @@ class CongesPilotageService
         $st->execute($params);
         return $st->fetchAll();
     }
+
+    /** Stats demandes / approuvées par mois (année civile). */
+    public function statsMensuelles(int $annee): array
+    {
+        $st = $this->pdo->prepare(
+            "SELECT MONTH(date_soumission) AS m,
+                    COUNT(*) AS total,
+                    SUM(statut IN ('approuvee','en_cours','terminee')) AS approuvees,
+                    SUM(statut = 'refusee') AS refusees,
+                    SUM(statut = 'annulee') AS annulees
+             FROM demande_conge
+             WHERE YEAR(date_soumission) = ?
+             GROUP BY MONTH(date_soumission)
+             ORDER BY m"
+        );
+        $st->execute([$annee]);
+        $by = [];
+        foreach ($st->fetchAll() as $r) {
+            $by[(int)$r['m']] = $r;
+        }
+        $out = [];
+        for ($m = 1; $m <= 12; $m++) {
+            $out[] = [
+                'mois' => $m,
+                'total' => (int)($by[$m]['total'] ?? 0),
+                'approuvees' => (int)($by[$m]['approuvees'] ?? 0),
+                'refusees' => (int)($by[$m]['refusees'] ?? 0),
+                'annulees' => (int)($by[$m]['annulees'] ?? 0),
+            ];
+        }
+        return $out;
+    }
+
+    public function statsAnnuelles(int $nbAnnees = 4): array
+    {
+        $st = $this->pdo->query(
+            "SELECT YEAR(date_soumission) AS a,
+                    COUNT(*) AS total,
+                    SUM(statut IN ('approuvee','en_cours','terminee')) AS approuvees
+             FROM demande_conge
+             GROUP BY YEAR(date_soumission)
+             ORDER BY a DESC
+             LIMIT " . (int)$nbAnnees
+        );
+        return array_reverse($st->fetchAll());
+    }
+
 }

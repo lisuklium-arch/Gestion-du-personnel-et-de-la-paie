@@ -35,11 +35,16 @@ $congesOuvert = isset($rhCongesItems[$active]);
         </button>
         <div class="collapse<?= $congesOuvert ? ' show' : '' ?>" id="nav-conges-rh">
             <ul class="app-nav app-nav--tight app-nav--sub">
-                <?php foreach ($rhCongesItems as $key => $item): $on = ($key === $active); ?>
+                <?php
+                $urlsVues = [];
+                foreach ($rhCongesItems as $key => $item):
+                    if (isset($urlsVues[$item['url']])) { continue; }
+                    $urlsVues[$item['url']] = true;
+                    $on = ($key === $active) || (isset($rhCongesItems[$active]) && $rhCongesItems[$active]['url'] === $item['url']);
+                ?>
                     <li>
                         <a class="app-nav__link<?= $on ? ' is-active' : '' ?>" href="<?= $item['url'] ?>"<?= $on ? ' aria-current="page"' : '' ?>>
                             <i class="<?= $item['icon'] ?>" aria-hidden="true"></i><?= $item['label'] ?>
-                            <?php if (!empty($item['badge'])): ?><span class="app-nav__badge"><?= (int) $item['badge'] ?></span><?php endif; ?>
                         </a>
                     </li>
                 <?php endforeach; ?>

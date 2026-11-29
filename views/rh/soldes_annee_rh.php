@@ -80,7 +80,11 @@ $anneeDef = (int) date('Y');
       <section class="card-panel dc-elevated mt-3">
         <h2 class="card-panel__title">Années déjà présentes en base</h2>
         <p class="mb-0"><?= $annees ? h(implode(', ', $annees)) : 'Aucune — ouvrez une année.' ?></p>
-        <p class="small text-muted mt-2 mb-0"><a href="solde_historique_rh.php">Consulter / corriger un solde employé</a></p>
+        <div class="dc-actions mt-3">
+          <a class="btn btn-primary" href="solde_historique_rh.php">Consulter / corriger un solde employé</a>
+          <a class="btn btn-neutral" href="export_conges_rh.php">Export CSV des demandes</a>
+        </div>
+        <p class="small text-muted mt-2 mb-0">L’historique liste les mouvements du journal (acquisitions, réservations, prises, corrections).</p>
       </section>
     </main>
   </div>

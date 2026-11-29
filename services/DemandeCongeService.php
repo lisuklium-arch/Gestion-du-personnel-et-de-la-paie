@@ -3,6 +3,8 @@ require_once __DIR__ . '/JournalSoldeService.php';
 require_once __DIR__ . '/JoursOuvrablesService.php';
 require_once __DIR__ . '/JustificatifStorage.php';
 require_once __DIR__ . '/CongesNotificationHelper.php';
+require_once __DIR__ . '/JournalService.php';
+require_once __DIR__ . '/../models/JournalAction.php';
 
 class DemandeCongeService
 {
@@ -490,6 +492,16 @@ class DemandeCongeService
             }
             $this->pdo->commit();
             try {
+                $this->journaliserDecision(
+                    $decideurId,
+                    $demandeId,
+                    'decision_conge_' . $etape . '_' . $decision,
+                    ['statut' => $statutAttendu],
+                    ['statut' => $this->trouver($demandeId)['statut'] ?? null, 'decision' => $decision, 'commentaire' => $commentaire]
+                );
+            } catch (Throwable $ignore) {
+            }
+            try {
                 $dem2 = $this->trouver($demandeId);
                 if ($dem2) {
                     $uidEmp = (int) ($dem2['employe_utilisateur_id'] ?? 0);
@@ -576,6 +588,33 @@ class DemandeCongeService
     }
 
     /** Le décideur est-il le chef (utilisateur) du département de cet employé ? */
+
+    /** Le chef connecté peut-il consulter cette demande (même département) ? */
+    public function chefPeutVoirDemande(int $demandeId, int $utilisateurChefId): bool
+    {
+        $st = $this->pdo->prepare(
+            'SELECT 1
+             FROM demande_conge d
+             JOIN employe e ON e.id = d.employe_id
+             JOIN departement dep ON dep.id = e.departement_id
+             JOIN employe chef ON chef.id = dep.chef_id
+             WHERE d.id = ? AND chef.utilisateur_id = ?
+             LIMIT 1'
+        );
+        $st->execute([$demandeId, $utilisateurChefId]);
+        return (bool) $st->fetchColumn();
+    }
+
+    public function journaliserDecision(int $utilisateurId, int $demandeId, string $action, ?array $avant, ?array $apres): void
+    {
+        try {
+            $js = new JournalService(new JournalAction($this->pdo));
+            $js->enregistrer($utilisateurId, $action, 'demande_conge', $demandeId, $avant, $apres);
+        } catch (Throwable $e) {
+            error_log('Journal décision congé: ' . $e->getMessage());
+        }
+    }
+
     private function estChefDuDepartement(int $employeId, int $utilisateurChefId): bool
     {
         $st = $this->pdo->prepare(

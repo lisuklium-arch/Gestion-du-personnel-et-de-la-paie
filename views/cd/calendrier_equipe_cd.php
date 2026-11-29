@@ -4,6 +4,32 @@ require_once __DIR__ . '/../../services/CongesPilotageService.php';
 exigerRole(['chef']);
 require_once __DIR__ . '/donnees_demo_cd.php';
 
+// Données réelles (domaine C) — fallback démo si vide
+try {
+    $pilote = new CongesPilotageService($pdo);
+    $moisCal = (int)($_GET['mois'] ?? date('n'));
+    $anneeCal = (int)($_GET['annee'] ?? date('Y'));
+    $depId = null;
+    $stChef = $pdo->prepare('SELECT id, departement_id FROM employe WHERE utilisateur_id = ? LIMIT 1');
+    $stChef->execute([(int)$_SESSION['utilisateur_id']]);
+    $chefRow = $stChef->fetch();
+    if ($chefRow) { $depId = (int)$chefRow['departement_id']; }
+    $evReel = $pilote->evenementsMois($anneeCal, $moisCal, $depId);
+    if (!empty($evReel['conges'])) {
+        $conges = [];
+        foreach ($evReel['conges'] as $c) {
+            $conges[] = [
+                'matricule' => $c['matricule'],
+                'debut' => $c['date_debut'],
+                'fin' => $c['date_fin'],
+                'nature' => $c['type_libelle'] . ' (' . $c['statut'] . ')',
+            ];
+        }
+    }
+} catch (Throwable $e) {
+    // conserve démo
+}
+
 const ANNEE_MIN = 2024;
 const ANNEE_MAX = 2028;
 

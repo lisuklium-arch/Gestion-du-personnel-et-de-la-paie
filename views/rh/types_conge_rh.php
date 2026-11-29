@@ -44,6 +44,7 @@ if (isset($_GET['edit'])) {
       <?php include __DIR__ . '/../layout/cloche.php'; ?>
     </header>
     <main class="app-content">
+      <div class="dc-alert dc-alert--ok">Source <strong>recommandée</strong> pour le domaine C : ce catalogue (règles de décompte, justificatif, durées). Évitez de créer les mêmes types ailleurs pour ne pas diverger.</div>
       <?php if ($msg): ?><div class="dc-alert dc-alert--ok"><?= h($msg) ?></div><?php endif; ?>
       <?php if ($err): ?><div class="dc-alert dc-alert--err"><?= h($err) ?></div><?php endif; ?>
       <div class="dc-split">
