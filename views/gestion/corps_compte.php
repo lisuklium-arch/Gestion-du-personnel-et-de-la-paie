@@ -77,10 +77,6 @@ $aideRole = $estDg
                 <input type="tel" id="compte-tel" name="telephone" class="form-control" pattern="\+?[0-9 ]{8,20}" placeholder="+237 6XX XX XX XX" required>
                 <div class="invalid-feedback">Indiquez un numéro de téléphone valide.</div>
               </div>
-              <div class="mb-3">
-                <label class="form-label">Matricule</label>
-                <p class="form-control-plaintext mb-0">Attribué automatiquement après la création du dossier.</p>
-              </div>
             </div>
 
             <div class="form-row-2">

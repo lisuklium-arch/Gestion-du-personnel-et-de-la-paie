@@ -337,3 +337,40 @@ Constat effectué le 23 novembre 2026, sans modification fonctionnelle :
   correction distincte est réservée à la RH depuis la fiche employé, avec
   contrôle de format, unicité historique et journalisation ancien/nouveau.
 - État : implémenté — à tester.
+
+### 30 novembre 2026 — Documents administratifs enrichis
+- Objectif : remplacer les deux attestations simplifiées par des documents
+  administratifs métiers, référencés et soumis à des règles d’éligibilité.
+- Migration ajoutée : `database/migrations/20261130_005_documents_administratifs.sql`.
+  Elle ajoute la date de sortie au dossier, les paramètres de demande, la date
+  de traitement, la référence et la date d’émission du document. Elle a été
+  appliquée à la base locale sans modifier les données existantes.
+- Types B disponibles : attestation de travail, certificat de travail,
+  ancienneté, stage, salaire et domiciliation de salaire. L’attestation de
+  congés est volontairement différée : elle dépend des données du Domaine C.
+- Règles : au plus trois demandes de documents en attente par employé et une
+  seule demande en attente par type. La création est verrouillée au niveau du
+  dossier pour éviter les demandes concurrentes. Une RH ne peut pas traiter sa
+  propre demande.
+- Génération : chaque Word reçoit une référence unique, une date d’émission,
+  des données contractuelles et une écriture de journal. Les attestations de
+  salaire et domiciliations annoncent explicitement le salaire de base brut ;
+  aucun net n’est inventé avant l’intégration du Domaine D.
+- Limite connue : le dossier ne conserve aujourd’hui que le poste courant.
+  Le certificat est donc strictement factuel et mentionne le poste enregistré ;
+  un historique exhaustif des postes nécessiterait un futur flux de mobilité.
+- Interface : les demandes sont ajoutées immédiatement côté employé ; elles
+  sont retirées et les compteurs actualisés côté RH sans rechargement. La photo
+  de profil est également actualisée sans rechargement après remplacement.
+- État : implémenté — à tester.
+
+### 30 novembre 2026 — Sortie de dossier pour certificat de travail
+- Objectif : rendre le certificat de travail réellement disponible, avec une
+  date de sortie fiable plutôt qu’une date déduite ou fictive.
+- Fichiers ajoutés/modifiés : endpoint `api/employe_sortie.php`, script associé,
+  modèle `Employe`, fiche RH et journal RH.
+- Règle : seule la RH peut déclarer une sortie, avec une date comprise entre
+  l’embauche et la date courante. Le dossier devient `sorti` et la date est
+  journalisée. La gestion du compte de connexion n’est pas modifiée : elle reste
+  explicitement sous la responsabilité du Domaine A.
+- État : implémenté — à tester.

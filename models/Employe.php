@@ -34,7 +34,7 @@ class Employe
         $stmt = $this->pdo->prepare(
             "SELECT e.id, e.utilisateur_id, u.email, u.role, e.matricule, e.nom, e.prenom,
                     e.date_naissance, e.telephone, e.lieu_residence, e.photo_chemin,
-                    e.date_embauche, e.statut, e.departement_id, e.poste_id,
+                    e.date_embauche, e.date_sortie, e.statut, e.departement_id, e.poste_id,
                     d.nom AS departement,
                     p.intitule AS poste,
                     d.chef_id,
@@ -139,6 +139,17 @@ class Employe
     {
         $stmt = $this->pdo->prepare('UPDATE employe SET matricule = :matricule WHERE id = :id');
         $stmt->execute([':matricule' => $matricule, ':id' => $employeId]);
+    }
+
+    /** Déclare la fin du dossier administratif, sans modifier le compte (Domaine A). */
+    public function declarerSortie(int $employeId, string $dateSortie): bool
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE employe SET statut = 'sorti', date_sortie = :date_sortie
+             WHERE id = :id AND statut <> 'sorti'"
+        );
+        $stmt->execute([':date_sortie' => $dateSortie, ':id' => $employeId]);
+        return $stmt->rowCount() === 1;
     }
 
     public function creer(int $utilisateurId, array $d): int

@@ -39,4 +39,15 @@ class Contrat
         $stmt->execute([':employe_id' => $employeId]);
         return $stmt->fetch() ?: null;
     }
+
+    public function getDernierParType(int $employeId, string $type): ?array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT id, type, date_debut, date_fin, salaire_base, heures_mensuelles, statut, fichier_chemin
+             FROM contrat WHERE employe_id = :employe_id AND type = :type
+             ORDER BY date_debut DESC, id DESC LIMIT 1'
+        );
+        $stmt->execute([':employe_id' => $employeId, ':type' => $type]);
+        return $stmt->fetch() ?: null;
+    }
 }

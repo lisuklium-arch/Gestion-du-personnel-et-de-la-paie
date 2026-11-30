@@ -27,6 +27,9 @@ const ACTIONS_JOURNAL = [
     'demande_modification'      => ['Demande de modification déposée', 'neutral'],
     'traitement_demande_modification' => ['Demande de modification traitée', 'neutral'],
     'correction_matricule'      => ['Matricule corrigé exceptionnellement', 'warning'],
+    'demande_document_administratif' => ['Demande de document administratif déposée', 'neutral'],
+    'generation_document_administratif' => ['Document administratif traité', 'success'],
+    'declaration_sortie_employe' => ['Sortie du dossier employé déclarée', 'warning'],
     'creation_type_conge'       => ['Type de congé créé', 'success'],
     'modification_type_conge'   => ['Type de congé modifié', 'neutral'],
 ];

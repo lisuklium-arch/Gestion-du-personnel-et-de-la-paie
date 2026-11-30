@@ -6,11 +6,11 @@ class DocumentEmploye
     {
     }
 
-    public function creer(int $employeId, string $type, string $nomFichier, string $cheminPrive, int $ajouteParId): int
+    public function creer(int $employeId, string $type, string $nomFichier, string $cheminPrive, int $ajouteParId, ?string $reference = null, ?string $dateEmission = null): int
     {
         $stmt = $this->pdo->prepare(
-            'INSERT INTO document_employe (employe_id, type, nom_fichier, chemin_prive, ajoute_par_id)
-             VALUES (:employe_id, :type, :nom_fichier, :chemin_prive, :ajoute_par_id)'
+            'INSERT INTO document_employe (employe_id, type, nom_fichier, chemin_prive, ajoute_par_id, reference_document, date_emission)
+             VALUES (:employe_id, :type, :nom_fichier, :chemin_prive, :ajoute_par_id, :reference_document, :date_emission)'
         );
         $stmt->execute([
             ':employe_id' => $employeId,
@@ -18,6 +18,8 @@ class DocumentEmploye
             ':nom_fichier' => $nomFichier,
             ':chemin_prive' => $cheminPrive,
             ':ajoute_par_id' => $ajouteParId,
+            ':reference_document' => $reference,
+            ':date_emission' => $dateEmission,
         ]);
         return (int) $this->pdo->lastInsertId();
     }
@@ -25,8 +27,11 @@ class DocumentEmploye
     public function listerPourEmploye(int $employeId): array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT id, type, nom_fichier, chemin_prive, date_ajout FROM document_employe
-             WHERE employe_id = :employe_id ORDER BY date_ajout DESC, id DESC'
+            'SELECT de.id, de.type, de.nom_fichier, de.chemin_prive, de.reference_document, de.date_emission, de.date_ajout,
+                    dd.type AS type_demande
+             FROM document_employe de
+             LEFT JOIN demande_document dd ON dd.document_id = de.id
+             WHERE de.employe_id = :employe_id ORDER BY de.date_ajout DESC, de.id DESC'
         );
         $stmt->execute([':employe_id' => $employeId]);
         return $stmt->fetchAll();

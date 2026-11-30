@@ -16,7 +16,7 @@ include __DIR__ . '/../layout/debut_page.php';
         <nav aria-label="Types de demande">
           <ul class="tabs-pills">
             <li><a class="tab-pill" href="?type=conges">Congés</a></li>
-            <li><a class="tab-pill is-active" href="?type=modifications" aria-current="page">Modifications (<?= count($demandesModification) ?>)</a></li>
+            <li><a class="tab-pill is-active" href="?type=modifications" aria-current="page">Modifications (<span data-demandes-modifications-compteur><?= count($demandesModification) ?></span>)</a></li>
             <li><a class="tab-pill" href="?type=attestations">Attestations</a></li>
             <li><a class="tab-pill" href="?type=avances">Avances</a></li>
           </ul>
@@ -29,12 +29,12 @@ include __DIR__ . '/../layout/debut_page.php';
             <h2 class="card-panel__title">Modifications en attente</h2>
           </div>
           <?php if (!$demandesModification): ?>
-            <p class="mb-0">Aucune demande de modification n’est en attente.</p>
+            <p id="demandes-modifications-vide" class="mb-0">Aucune demande de modification n’est en attente.</p>
           <?php else: ?>
             <div class="table-scroll" tabindex="0" role="region" aria-label="Demandes de modification en attente">
               <table class="data-table">
                 <thead><tr><th scope="col">Employé</th><th scope="col">Champ</th><th scope="col">Valeur demandée</th><th scope="col">Motif</th><th scope="col">Décision</th></tr></thead>
-                <tbody>
+                <tbody id="demandes-modifications-liste">
                 <?php foreach ($demandesModification as $demande): ?>
                   <tr data-demande-modification="<?= (int) $demande['id'] ?>">
                     <td data-label="Employé"><div class="cell-person"><?= avatarEmploye($demande, 'sm') ?><div><p class="cell-person__name"><?= h($demande['prenom'] . ' ' . $demande['nom']) ?></p><p class="cell-person__meta"><?= h($demande['matricule'] . ' • ' . $demande['departement'] . ' • ' . $demande['poste']) ?></p></div></div></td>
